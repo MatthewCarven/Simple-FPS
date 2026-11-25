@@ -7,7 +7,7 @@ namespace SimpleFps.Core.Collision;
 /// Collision against a map's world brushes. The map's tree finds the few brushes near a sweep.
 /// Not safe to share between threads, because of the stamps that stop a brush being tested twice.
 /// </summary>
-public sealed class BspCollision : ICollisionWorld
+public sealed class BspCollision : ICollisionWorld, IBrushModels
 {
     private const int MaxTreeDepth = 1024;
 
@@ -22,6 +22,8 @@ public sealed class BspCollision : ICollisionWorld
     private readonly Contents[] _brushContents;
     private readonly ClipPlane[] _sides;
     private readonly int[] _stamps;
+    private readonly BspModel[] _models;
+    private readonly Contents?[] _modelContents;
     private readonly int _root;
     private int _stamp;
 
@@ -41,6 +43,8 @@ public sealed class BspCollision : ICollisionWorld
         _brushContents = data.BrushContents;
         _sides = data.Sides;
         _stamps = new int[data.Brushes.Length];
+        _models = data.Models;
+        _modelContents = new Contents?[data.Models.Length];
         _root = data.Models[0].HeadNode;
     }
 
@@ -67,7 +71,57 @@ public sealed class BspCollision : ICollisionWorld
         return false;
     }
 
-    public TraceResult Trace(Vector3 start, Vector3 end, Vector3 mins, Vector3 maxs, Contents mask)
+    public int Count => _models.Length;
+
+    public TraceResult Trace(Vector3 start, Vector3 end, Vector3 mins, Vector3 maxs, Contents mask) =>
+        TraceFrom(_root, start, end, mins, maxs, mask);
+
+    public TraceResult Trace(int model, Vector3 start, Vector3 end, Vector3 mins, Vector3 maxs, Contents mask)
+    {
+        TraceResult result = TraceFrom(_models[model].HeadNode, start, end, mins, maxs, mask);
+        result.Model = model;
+        return result;
+    }
+
+    public Contents PointContents(Vector3 point) => PointContentsFrom(_root, point);
+
+    public Contents PointContents(int model, Vector3 point) => PointContentsFrom(_models[model].HeadNode, point);
+
+    public (Vector3 Mins, Vector3 Maxs) Bounds(int model) => (_models[model].Mins, _models[model].Maxs);
+
+    /// <summary>Gathered from the brushes in the model's leaves the first time it's asked for.</summary>
+    public Contents ContentsOf(int model)
+    {
+        if (_modelContents[model] is { } known)
+        {
+            return known;
+        }
+
+        Contents found = Contents.None;
+        var pending = new Stack<int>();
+        pending.Push(_models[model].HeadNode);
+        while (pending.Count > 0)
+        {
+            int node = pending.Pop();
+            if (node >= 0)
+            {
+                pending.Push(_nodes[node].FrontChild);
+                pending.Push(_nodes[node].BackChild);
+                continue;
+            }
+
+            ref readonly BspLeaf leaf = ref _leaves[-1 - node];
+            for (int i = 0; i < leaf.LeafBrushCount; i++)
+            {
+                found |= _brushContents[_leafBrushes[leaf.FirstLeafBrush + i]];
+            }
+        }
+
+        _modelContents[model] = found;
+        return found;
+    }
+
+    private TraceResult TraceFrom(int headNode, Vector3 start, Vector3 end, Vector3 mins, Vector3 maxs, Contents mask)
     {
         var result = new TraceResult { Fraction = 1f };
         _stamp++;
@@ -79,7 +133,7 @@ public sealed class BspCollision : ICollisionWorld
 
         Span<int> stack = stackalloc int[MaxTreeDepth];
         int depth = 0;
-        stack[depth++] = _root;
+        stack[depth++] = headNode;
 
         while (depth > 0)
         {
@@ -110,9 +164,9 @@ public sealed class BspCollision : ICollisionWorld
         return result;
     }
 
-    public Contents PointContents(Vector3 point)
+    private Contents PointContentsFrom(int headNode, Vector3 point)
     {
-        int node = _root;
+        int node = headNode;
         while (node >= 0)
         {
             ref readonly BspNode current = ref _nodes[node];

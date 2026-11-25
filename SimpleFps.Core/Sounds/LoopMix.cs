@@ -11,7 +11,7 @@ namespace SimpleFps.Core.Sounds;
 /// </summary>
 public sealed class LoopMix(Hearing hearing)
 {
-    private readonly Dictionary<int, (Vector3 Origin, int[] Clusters)> _spots = [];
+    private readonly Dictionary<int, (Vector3 Origin, SoundSpot Spot)> _spots = [];
     private readonly Dictionary<string, float> _totals = [];
 
     /// <summary>
@@ -25,7 +25,7 @@ public sealed class LoopMix(Hearing hearing)
         {
             LoopingSound loop = loops[i];
             gains[i] = 0f;
-            if (!loop.On || !hearing.CanHearLoop(loop.Origin, Clusters(i, loop.Origin)))
+            if (!loop.On || !hearing.CanHearLoop(loop.Origin, Spot(i, loop)))
             {
                 continue;
             }
@@ -44,15 +44,15 @@ public sealed class LoopMix(Hearing hearing)
         }
     }
 
-    /// <summary>A loop's clusters, worked out again only when it moves.</summary>
-    private int[] Clusters(int loop, Vector3 origin)
+    /// <summary>A loop's clusters and areas, worked out again only when it moves.</summary>
+    private SoundSpot Spot(int index, in LoopingSound loop)
     {
-        if (!_spots.TryGetValue(loop, out var spot) || spot.Origin != origin)
+        if (!_spots.TryGetValue(index, out var known) || known.Origin != loop.Origin)
         {
-            spot = (origin, hearing.SpotClusters(origin));
-            _spots[loop] = spot;
+            known = (loop.Origin, hearing.Spot(loop.Origin, loop.Reach));
+            _spots[index] = known;
         }
 
-        return spot.Clusters;
+        return known.Spot;
     }
 }

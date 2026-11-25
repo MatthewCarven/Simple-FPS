@@ -11,10 +11,26 @@ namespace SimpleFps.Core.Sounds;
 /// Who made it, or 0 for nobody in particular. A new sound from the same emitter cuts off the one
 /// before, as a door's stop sound cuts off its start sound.
 /// </param>
-public readonly record struct SoundEvent(string Sound, Vector3 Origin, float Volume = 1f, float Attenuation = SoundFalloff.Normal, int Emitter = 0);
+/// <param name="Player">The player it comes from and follows as they move, or -1 if it stays at <paramref name="Origin"/>.</param>
+/// <param name="ThroughWalls">
+/// Heard wherever distance allows, as the original sent doors' and lifts' start and stop sounds to
+/// everyone. A door slid into a wall would otherwise never be heard stopping.
+/// </param>
+public readonly record struct SoundEvent(
+    string Sound,
+    Vector3 Origin,
+    float Volume = 1f,
+    float Attenuation = SoundFalloff.Normal,
+    int Emitter = 0,
+    int Player = -1,
+    bool ThroughWalls = false);
 
 /// <summary>A sound that plays over and over from a point while it's on, such as a machine's hum.</summary>
-public readonly record struct LoopingSound(string Sound, Vector3 Origin, bool On);
+/// <param name="Reach">
+/// Half the size of what makes it, such as a moving door, so it's heard from wherever any part of
+/// that can be seen. Zero for a sound spot.
+/// </param>
+public readonly record struct LoopingSound(string Sound, Vector3 Origin, bool On, Vector3 Reach = default);
 
 /// <summary>
 /// What the simulation wants heard. One-off sounds wait here until the game takes them, and
@@ -52,9 +68,9 @@ public sealed class SoundEvents
     }
 
     /// <summary>Adds a loop and returns its number.</summary>
-    public int AddLoop(string sound, Vector3 origin, bool on)
+    public int AddLoop(string sound, Vector3 origin, bool on, Vector3 reach = default)
     {
-        _loops.Add(new LoopingSound(sound, origin, on));
+        _loops.Add(new LoopingSound(sound, origin, on, reach));
         return _loops.Count - 1;
     }
 

@@ -14,6 +14,13 @@ public class HearingTests
 {
     private static readonly CollisionData Rooms = BuildRooms();
 
+    /// <summary>The same rooms, with rooms 0 and 1 in area 1, rooms 2 and 3 in area 2, and portal 1 between.</summary>
+    private static readonly CollisionData RoomsInTwoAreas = BuildRooms(areas: [1, 1, 2, 2]);
+
+    private static readonly MapAreas TwoAreas = new(
+        [new BspArea(0, 0), new BspArea(1, 1), new BspArea(1, 2)],
+        [new BspAreaPortal(0, 0), new BspAreaPortal(1, 2), new BspAreaPortal(1, 1)]);
+
     private static Hearing NewHearing(MapVisibility? visibility = null) =>
         new(Rooms, visibility ?? MapVisibility.Read(VisLump(4, (a, b) => Math.Abs(a - b) <= 1, (a, b) => Math.Abs(a - b) <= 2)));
 
@@ -240,7 +247,42 @@ public class HearingTests
         return [.. Lump([clusters, .. offsets]), .. rows];
     }
 
-    private static CollisionData BuildRooms()
+    [Fact]
+    public void AClosedPortalCutsSoundOffBetweenAreasAndAnOpenOneLetsItThrough()
+    {
+        var links = new AreaLinks(TwoAreas);
+        var hearing = new Hearing(RoomsInTwoAreas, MapVisibility.Read(VisLump(4, (a, b) => Math.Abs(a - b) <= 1, (a, b) => Math.Abs(a - b) <= 2)), links);
+        var loop = new Vector3(250, 0, 0);
+        hearing.Listen(new Vector3(150, 0, 0));
+
+        Assert.False(links.Joined(1, 2));
+        Assert.False(hearing.CanHearLoop(loop, hearing.Spot(loop)));
+        Assert.False(hearing.CanHearOnce(loop, SoundFalloff.Normal));
+        Assert.True(hearing.CanHearOnce(new Vector3(50, 0, 0), SoundFalloff.Normal));
+        Assert.True(hearing.CanHearOnce(loop, SoundFalloff.None));
+
+        links.SetOpen(1, true);
+        Assert.True(links.Joined(1, 2));
+        Assert.True(hearing.CanHearLoop(loop, hearing.Spot(loop)));
+        Assert.True(hearing.CanHearOnce(loop, SoundFalloff.Normal));
+        Assert.False(links.Joined(0, 1));
+    }
+
+    [Fact]
+    public void ASoundFromSomethingWideIsHeardFromAnyAreaItReaches()
+    {
+        var links = new AreaLinks(TwoAreas);
+        var hearing = new Hearing(RoomsInTwoAreas, MapVisibility.Read(VisLump(4, (a, b) => true, (a, b) => true)), links);
+        hearing.Listen(new Vector3(150, 0, 0));
+
+        // A door standing in the portal reaches both areas, so it's heard from either side while shut.
+        var door = new Vector3(210, 0, 0);
+        Assert.False(hearing.CanHearLoop(door, hearing.Spot(door)));
+        Assert.True(hearing.CanHearLoop(door, hearing.Spot(door, new Vector3(16, 64, 64))));
+        Assert.Equal(new[] { 1, 2 }, hearing.Spot(door, new Vector3(16, 64, 64)).Areas.Order());
+    }
+
+    private static CollisionData BuildRooms(int[]? areas = null)
     {
         BspPlane[] planes =
         [
@@ -259,7 +301,9 @@ public class HearingTests
             Node(3, -5, -1),
         ];
 
-        BspLeaf[] leaves = [Leaf(0, 0), Leaf(0, 1), Leaf(0, 2), Leaf(0, 3), Leaf((int)Contents.Solid, -1)];
+        BspLeaf[] leaves = areas is null
+            ? [Leaf(0, 0), Leaf(0, 1), Leaf(0, 2), Leaf(0, 3), Leaf((int)Contents.Solid, -1)]
+            : [Leaf(0, 0, areas[0]), Leaf(0, 1, areas[1]), Leaf(0, 2, areas[2]), Leaf(0, 3, areas[3]), Leaf((int)Contents.Solid, -1)];
         return new CollisionData
         {
             Planes = planes,
@@ -290,11 +334,11 @@ public class HearingTests
         w.Write(new byte[12 + 4]);
     });
 
-    private static BspLeaf Leaf(int contents, short cluster) => Make<BspLeaf>(w =>
+    private static BspLeaf Leaf(int contents, short cluster, int area = 0) => Make<BspLeaf>(w =>
     {
         w.Write(contents);
         w.Write(cluster);
-        w.Write((short)0);
+        w.Write((short)area);
         w.Write(new byte[12 + 8]);
     });
 

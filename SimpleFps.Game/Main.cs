@@ -430,12 +430,13 @@ public partial class Main : Node
             AddChild(_player);
             TeleporterPads pads = TeleporterPads.Build(objects);
             _view.AddChild(pads);
+            MoverView movers = MoverView.Build(_view, objects);
+            _view.AddChild(movers);
             _player.MapEventHappened += pads.Handle;
             _player.MapEventHappened += _message.Handle;
             float pitch = float.TryParse(Flag(OS.GetCmdlineUserArgs(), "--pitch="), NumberStyles.Float, CultureInfo.InvariantCulture, out float wanted) ? wanted : 0f;
             _player.Begin(sim, spawn, yaw, pitch);
-            var speakers = TargetSpeakers.Start(map.Entities, sim.Sounds);
-            _sounds = WorldSounds.Build(_content, _cacheFolder, map, sim.Sounds, speakers.Select(s => s.Sound));
+            _sounds = WorldSounds.Build(_content, _cacheFolder, map, sim.Sounds, objects.SoundFiles, objects.Links, i => i < sim.Players.Count ? sim.Players[i].Position : null);
             AddChild(_sounds);
 
             _map = map;
@@ -448,7 +449,7 @@ public partial class Main : Node
             string set = _textureSet == TextureSet.HighRes ? $"high-res ({textures.HighResCount} from the pack)" : "original";
             GD.Print($"map {name}: {from} in {mapTaken} ms, {_view.SurfaceCount} surfaces, {textures.LoadedCount} textures {set}, {textures.Missing.Count} missing, {textures.BakedCount} baked, textures and meshes {texturesTaken} ms (bakes {textures.CacheTime.TotalMilliseconds:F0}, to Godot {textures.UploadTime.TotalMilliseconds:F0}), {taken} ms in all");
             GD.Print($"  sky {_view.Sky.Name}: {_view.SkySource ?? "pictures missing, flat colour"}{(_view.Sky.Spins ? $", spinning {_view.Sky.DegreesPerSecond} degrees a second" : "")}");
-            GD.Print($"  {objects.Summary()}; {pads.WaysIn} teleporter pads and {pads.WaysOut} exits drawn");
+            GD.Print($"  {objects.Summary()}; {pads.WaysIn} teleporter pads and {pads.WaysOut} exits drawn, {movers.Count} brush objects placed, {objects.All.OfType<AreaPortal>().Count()} area portals");
             foreach (string problem in objects.Problems)
             {
                 GD.Print($"  map object problem: {problem}");
@@ -464,7 +465,7 @@ public partial class Main : Node
                 GD.Print($"  {problem}");
             }
 
-            GD.Print($"  sounds: {speakers.Count} speakers, {sim.Sounds.Loops.Count(l => l.On)} of {sim.Sounds.Loops.Count} loops on, {_sounds.AskedCount} sounds, {_sounds.BakedCount} baked, {_sounds.Refused.Count} refused, {_sounds.LoadTime.TotalMilliseconds:F0} ms");
+            GD.Print($"  sounds: {objects.Speakers.Count} speakers, {sim.Sounds.Loops.Count(l => l.On)} of {sim.Sounds.Loops.Count} loops on, {_sounds.AskedCount} sounds, {_sounds.BakedCount} baked, {_sounds.Refused.Count} refused, {_sounds.LoadTime.TotalMilliseconds:F0} ms");
             foreach (string problem in _sounds.Refused.Concat(_sounds.Problems))
             {
                 GD.Print($"  sound refused: {problem}");

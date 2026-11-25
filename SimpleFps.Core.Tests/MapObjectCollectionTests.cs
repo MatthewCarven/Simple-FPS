@@ -47,7 +47,7 @@ public class MapObjectCollectionTests(ITestOutputHelper output)
                 var world = new BspCollision(bsp);
                 mapCount++;
 
-                MapObjects objects = MapObjects.Spawn(entities, models, world);
+                MapObjects objects = MapObjects.Spawn(entities, world, world);
                 leftOut += objects.LeftOut;
                 foreach (string handled in objects.All.Where(o => o is not Placeholder).Select(o => o.ClassName).Distinct())
                 {
@@ -124,7 +124,7 @@ public class MapObjectCollectionTests(ITestOutputHelper output)
 
         (float Lowest, PlayerState End) Walk(Vector3 start, float forward, MoveSettings settings, bool crouch = false, float yaw = 90)
         {
-            MapObjects objects = MapObjects.Spawn(bsp.Entities, models, world);
+            MapObjects objects = MapObjects.Spawn(bsp.Entities, world, world);
             var sim = new Simulation(world, settings, objects);
             sim.AddPlayer(start - (Vector3.UnitZ * PlayerHull.SpawnLift));
             float lowest = float.MaxValue;
@@ -182,7 +182,7 @@ public class MapObjectCollectionTests(ITestOutputHelper output)
         }
 
         // A fresh set each time, and only this teleporter touched, so nothing else gets in the way.
-        MapObjects fresh = MapObjects.Spawn(entities, models, world);
+        MapObjects fresh = MapObjects.Spawn(entities, world, world);
         Teleporter same = fresh.Teleporters.Single(t => t.Entity == teleporter.Entity);
         if ((SpotTouching(world, same, crouched: false) ?? SpotTouching(world, same, crouched: true)) is not { } s)
         {
@@ -244,7 +244,7 @@ public class MapObjectCollectionTests(ITestOutputHelper output)
     /// <summary>Touches every trigger and runs the clock, to shake out anything that throws. Returns problems found.</summary>
     private static int Work(IReadOnlyList<BspEntity> entities, Box[] models, BspCollision world, ref int fired)
     {
-        MapObjects objects = MapObjects.Spawn(entities, models, world);
+        MapObjects objects = MapObjects.Spawn(entities, world, world);
         var sim = new Simulation(world, new MoveSettings(), objects);
         foreach (TouchObject o in objects.All.OfType<TouchObject>())
         {

@@ -21,4 +21,7 @@ public sealed class BakedMap
 
     /// <summary>Which clusters can see and hear which, for letting sounds through. Leaves' clusters are in <see cref="Collision"/>.</summary>
     public required MapVisibility Visibility { get; init; }
+
+    /// <summary>The map's areas and the portals between them, which closed doors shut. Leaves' areas are in <see cref="Collision"/>.</summary>
+    public required MapAreas Areas { get; init; }
 }

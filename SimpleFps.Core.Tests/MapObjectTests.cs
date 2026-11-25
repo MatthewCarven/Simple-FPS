@@ -10,7 +10,7 @@ public class MapObjectTests
 {
     private const float FeetOnFloor = 24.1f;
 
-    /// <summary>A door with a name, to be set off. Doors have no map object yet, so a use shows as an event.</summary>
+    /// <summary>A door with a name and no model, to be set off. With nothing to move, a use only shows as an event.</summary>
     private const string Door = """{ "classname" "func_door" "targetname" "door" }""";
 
     /// <summary>Spawns entities over a big floor. Brush models are numbered from *1 in the order given.</summary>
@@ -929,13 +929,13 @@ public class MapObjectTests
             { "classname" "light" }
             { "classname" "info_player_deathmatch" }
             { "classname" "monster_soldier" }
-            { "classname" "func_door" }
-            { "classname" "func_door" }
+            { "classname" "func_explosive" }
+            { "classname" "func_explosive" }
             { "classname" "weapon_railgun" }
             """);
 
-        Assert.Equal([("func_door", 2), ("weapon_railgun", 1)], map.Unhandled);
-        Assert.Contains("not handled yet: func_door 2, weapon_railgun 1", map.Summary());
+        Assert.Equal([("func_explosive", 2), ("weapon_railgun", 1)], map.Unhandled);
+        Assert.Contains("not handled yet: func_explosive 2, weapon_railgun 1", map.Summary());
     }
 
     [Fact]

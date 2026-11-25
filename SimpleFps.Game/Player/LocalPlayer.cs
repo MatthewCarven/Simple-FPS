@@ -136,8 +136,9 @@ public partial class LocalPlayer : Node
         }
         else
         {
-            // Stairs lift the body in jumps. The camera catches up smoothly instead.
-            float rise = _after.Position.Z - _before.Position.Z;
+            // Stairs lift the body in jumps. The camera catches up smoothly instead. A lift's
+            // carrying isn't a step, so it's left out.
+            float rise = _after.Position.Z - _before.Position.Z - _after.Carried.Z;
             if (_before.OnGround && _after.OnGround && MathF.Abs(rise) <= _sim.Settings.StepHeight)
             {
                 _stepOffset -= rise;

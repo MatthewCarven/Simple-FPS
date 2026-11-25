@@ -5,6 +5,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using Godot;
 using SimpleFps.Core.Bake;
+using SimpleFps.Core.Bsp;
 using SimpleFps.Core.Sounds;
 using SysVector3 = System.Numerics.Vector3;
 
@@ -13,9 +14,15 @@ namespace SimpleFps.Game.World;
 /// <summary>
 /// Plays the simulation's sounds in the world, from our baked files. Loops play while the camera
 /// can hear them and stop when it can't, picking up where every copy of that sound has got to, as
-/// the original kept them in step. One-off sounds play once and fade as the camera moves. Which
-/// sounds reach the camera, and how loud, is worked out in Core; Godot only places and pans them.
+/// the original kept them in step. One-off sounds play once and fade as the camera moves, and one
+/// that comes from a player follows them. Which sounds reach the camera, and how loud, is worked out
+/// in Core; Godot only places and pans them.
 /// </summary>
+/// <remarks>
+/// A one-off whose file has a cue point plays on from there for good, as the original's did, until
+/// a new sound from the same emitter cuts it off (Matthew chose this for triggered sound spots,
+/// 2026-11-25). A pool's moving sound loops that way until its stop sound cuts it.
+/// </remarks>
 public partial class WorldSounds : Node3D
 {
     /// <summary>The original's default volume.</summary>
@@ -26,6 +33,7 @@ public partial class WorldSounds : Node3D
     private readonly Dictionary<string, BakedSound?> _sounds = new();
     private readonly Dictionary<string, AudioStreamWav> _loopStreams = new();
     private readonly Dictionary<string, AudioStreamWav> _onceStreams = new();
+    private readonly Dictionary<string, AudioStreamWav> _cuedStreams = new();
     private readonly List<AudioStreamPlayer3D?> _loopPlayers = new();
     private readonly List<OneOff> _oneOffs = new();
     private readonly List<SoundEvent> _taken = new();
@@ -34,6 +42,7 @@ public partial class WorldSounds : Node3D
     private SoundEvents _events = null!;
     private Hearing _hearing = null!;
     private LoopMix _mix = null!;
+    private Func<int, SysVector3?> _playerAt = _ => null;
     private float[] _gains = [];
     private double _clock;
 
@@ -56,15 +65,18 @@ public partial class WorldSounds : Node3D
     public int PlayingOneOffs => _oneOffs.Count;
 
     /// <param name="preload">Every sound the map might play, loaded now so nothing waits for a bake mid-game.</param>
-    public static WorldSounds Build(string contentRoot, string cacheRoot, BakedMap map, SoundEvents events, IEnumerable<string> preload)
+    /// <param name="links">Which of the map's areas closed doors leave joined.</param>
+    /// <param name="playerAt">Where a player is now, for sounds that follow them, or null if there's no such player.</param>
+    public static WorldSounds Build(string contentRoot, string cacheRoot, BakedMap map, SoundEvents events, IEnumerable<string> preload, AreaLinks? links = null, Func<int, SysVector3?>? playerAt = null)
     {
         var sounds = new WorldSounds
         {
             Name = "Sounds",
             _cache = new SoundCache(contentRoot, cacheRoot),
             _events = events,
+            _playerAt = playerAt ?? (_ => null),
         };
-        sounds._hearing = new Hearing(map.Collision, map.Visibility);
+        sounds._hearing = new Hearing(map.Collision, map.Visibility, links);
         sounds._mix = new LoopMix(sounds._hearing);
 
         var clock = Stopwatch.StartNew();
@@ -140,7 +152,7 @@ public partial class WorldSounds : Node3D
 
     private void ReleaseStreams(List<ulong>? held)
     {
-        foreach (AudioStreamWav stream in _loopStreams.Values.Concat(_onceStreams.Values))
+        foreach (AudioStreamWav stream in _loopStreams.Values.Concat(_onceStreams.Values).Concat(_cuedStreams.Values))
         {
             if (held is null)
             {
@@ -154,6 +166,7 @@ public partial class WorldSounds : Node3D
 
         _loopStreams.Clear();
         _onceStreams.Clear();
+        _cuedStreams.Clear();
     }
 
     /// <summary>Moves the listener's ear, then starts, stops and sets the volume of every sound to match.</summary>
@@ -263,9 +276,10 @@ public partial class WorldSounds : Node3D
     {
         _taken.Clear();
         _events.TakeWaiting(_taken);
-        foreach (SoundEvent wanted in _taken)
+        foreach (SoundEvent taken in _taken)
         {
-            if (Get(wanted.Sound) is not { } sound || !_hearing.CanHearOnce(wanted.Origin, wanted.Attenuation))
+            SoundEvent wanted = Placed(taken);
+            if (Get(wanted.Sound) is not { } sound || (!wanted.ThroughWalls && !_hearing.CanHearOnce(wanted.Origin, wanted.Attenuation)))
             {
                 continue;
             }
@@ -279,7 +293,7 @@ public partial class WorldSounds : Node3D
                 }
             }
 
-            AudioStreamWav stream = Stream(_onceStreams, sound, loop: false);
+            AudioStreamWav stream = sound.LoopStart >= 0 ? Cued(sound) : Stream(_onceStreams, sound, loop: false);
 
             // Heard everywhere means at full volume in both ears, as in the original, so it isn't placed at all.
             Node player = wanted.Attenuation == SoundFalloff.None ? PlayerEverywhere(stream) : Player3D(stream, MapView.ToGodot(wanted.Origin));
@@ -301,8 +315,35 @@ public partial class WorldSounds : Node3D
                 continue;
             }
 
-            SetVolume(oneOff.Player, Decibels(OneOffGain(oneOff.Event, ear)));
+            if (oneOff.Event.Player >= 0 && oneOff.Player is AudioStreamPlayer3D follows)
+            {
+                SoundEvent now = Placed(oneOff.Event);
+                follows.Position = MapView.ToGodot(now.Origin);
+                _oneOffs[i] = oneOff with { Event = now };
+            }
+
+            SetVolume(oneOff.Player, Decibels(OneOffGain(_oneOffs[i].Event, ear)));
         }
+    }
+
+    /// <summary>A sound that follows a player, put where they are now.</summary>
+    private SoundEvent Placed(SoundEvent sound) =>
+        sound.Player >= 0 && _playerAt(sound.Player) is { } at ? sound with { Origin = at } : sound;
+
+    /// <summary>A one-off that loops from its cue point to its end, for good.</summary>
+    private AudioStreamWav Cued(BakedSound sound)
+    {
+        if (_cuedStreams.TryGetValue(sound.Name, out AudioStreamWav? known))
+        {
+            return known;
+        }
+
+        AudioStreamWav stream = Stream(new Dictionary<string, AudioStreamWav>(), sound, loop: false);
+        stream.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
+        stream.LoopBegin = Math.Min(sound.LoopStart, Math.Max(sound.Samples.Length - 1, 0));
+        stream.LoopEnd = sound.Samples.Length;
+        _cuedStreams[sound.Name] = stream;
+        return stream;
     }
 
     private static float OneOffGain(SoundEvent sound, SysVector3 ear) =>

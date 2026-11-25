@@ -30,6 +30,8 @@ public sealed class Q2Bsp
     private const int LumpModels = 13;
     private const int LumpBrushes = 14;
     private const int LumpBrushSides = 15;
+    private const int LumpAreas = 17;
+    private const int LumpAreaPortals = 18;
 
     public required BspPlane[] Planes { get; init; }
     public required Vector3[] Vertices { get; init; }
@@ -48,6 +50,9 @@ public sealed class Q2Bsp
 
     /// <summary>The visibility lump as it is in the file, empty if the map has none. See <see cref="MapVisibility"/>.</summary>
     public byte[] Visibility { get; init; } = [];
+
+    /// <summary>The areas the map is split into at its area portals, and the portals between them.</summary>
+    public MapAreas Areas { get; init; } = MapAreas.None;
 
     public static Q2Bsp Load(string path) => Read(File.ReadAllBytes(path));
 
@@ -82,6 +87,7 @@ public sealed class Q2Bsp
             BrushSides = Lump<BspBrushSide>(data, LumpBrushSides),
             Entities = BspEntity.Parse(Encoding.Latin1.GetString(LumpBytes(data, LumpEntities))),
             Visibility = LumpBytes(data, LumpVisibility).ToArray(),
+            Areas = new MapAreas(Lump<BspArea>(data, LumpAreas), Lump<BspAreaPortal>(data, LumpAreaPortals)),
         };
     }
 

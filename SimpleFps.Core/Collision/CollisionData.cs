@@ -23,7 +23,7 @@ public sealed class CollisionData
 
     /// <summary>
     /// Model 0 is the world. The rest are doors, lifts and other moving brushes, each with its own
-    /// branch of the tree. Only the world collides until map objects arrive.
+    /// branch of the tree. The map's objects place and turn those (<see cref="IBrushModels"/>).
     /// </summary>
     public required BspModel[] Models { get; init; }
 

@@ -57,6 +57,15 @@ public struct PlayerState
     public Vector3 GroundNormal;
     public SurfaceFlags GroundSurface;
 
+    /// <summary>
+    /// The brush model underfoot, such as a lift or a train, or 0 for the world or the air. While
+    /// it's set, the player's own <see cref="Velocity"/> is relative to it.
+    /// </summary>
+    public int GroundMover;
+
+    /// <summary>How far moving things carried or shoved the player on the last tick, so the camera can tell that from a step.</summary>
+    public Vector3 Carried;
+
     /// <summary>Half the body's width right now. Narrower than usual while squeezing.</summary>
     public float HalfWidth;
 

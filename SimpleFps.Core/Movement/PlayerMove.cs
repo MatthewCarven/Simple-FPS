@@ -171,6 +171,7 @@ public sealed class PlayerMove(ICollisionWorld world, MoveSettings settings)
     private void CheckPosition(ref PlayerState s)
     {
         s.OnGround = false;
+        s.GroundMover = 0;
         if (s.Velocity.Z <= LiftOffSpeed)
         {
             TraceResult t = Sweep(s, s.Position, s.Position - (Vector3.UnitZ * GroundProbe));
@@ -179,6 +180,7 @@ public sealed class PlayerMove(ICollisionWorld world, MoveSettings settings)
                 s.OnGround = true;
                 s.GroundNormal = t.Normal;
                 s.GroundSurface = t.Surface;
+                s.GroundMover = t.Model;
                 s.WaterJumpTicks = 0;
             }
         }

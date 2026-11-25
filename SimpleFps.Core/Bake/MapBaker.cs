@@ -29,6 +29,7 @@ public static class MapBaker
             Geometry = MapMesher.Build(map),
             Collision = CollisionData.From(map),
             Visibility = MapVisibility.Read(map.Visibility),
+            Areas = map.Areas,
         };
     }
 

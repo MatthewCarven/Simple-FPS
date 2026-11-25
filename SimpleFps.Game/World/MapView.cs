@@ -17,6 +17,7 @@ public partial class MapView : Node3D
     private const float Trans66Opacity = 0.66f;
 
     private readonly List<(ShaderMaterial Material, string Texture)> _walls = new();
+    private readonly List<Node3D> _models = new();
     private ShaderMaterial? _skyMaterial;
 
     public int SurfaceCount { get; private set; }
@@ -52,6 +53,7 @@ public partial class MapView : Node3D
             }
 
             view.AddChild(holder);
+            view._models.Add(holder);
             foreach (MeshBatch batch in geometry.Models[model].Where(b => b.Indices.Count > 0))
             {
                 holder.AddChild(view.MakeSurface(batch, textures, lightmap));
@@ -62,6 +64,9 @@ public partial class MapView : Node3D
         view.Retexture(textures);
         return view;
     }
+
+    /// <summary>The node holding a brush model's surfaces, which doors and lifts move. Null for a model the map doesn't have.</summary>
+    public Node3D? ModelNode(int model) => model >= 0 && model < _models.Count ? _models[model] : null;
 
     /// <summary>
     /// Points every surface at the textures and sky of the set <paramref name="textures"/> is on now.

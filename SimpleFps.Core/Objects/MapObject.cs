@@ -32,7 +32,10 @@ public abstract class MapObject
     public string? KillTarget => Fields["killtarget"];
 
     /// <summary>Shown to the player who set it off, when it fires.</summary>
-    public string? Message => Fields["message"];
+    public virtual string? Message => Fields["message"];
+
+    /// <summary>The sound played with its message, or null for the usual talk sound.</summary>
+    public virtual string? Noise => null;
 
     /// <summary>Seconds between firing and its targets going off.</summary>
     public float Delay { get; private protected set; }

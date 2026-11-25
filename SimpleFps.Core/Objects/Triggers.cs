@@ -37,9 +37,15 @@ public sealed class TouchTrigger : TouchObject
         _facing = angles == Vector3.Zero ? Vector3.Zero : EntityKeys.Direction(angles);
     }
 
+    /// <summary>The sounds a trigger's <c>sounds</c> key can choose, 1 to 3, played with its message.</summary>
+    public static readonly string[] Noises = ["misc/secret.wav", "misc/talk.wav", "misc/trigger1.wav"];
+
     public bool Once { get; }
 
     public int WaitTicks { get; }
+
+    /// <summary>A trigger plays its <c>sounds</c> with its message: 1 is the secret sound, 2 talk, 3 a click. Nothing without a message, as in the original.</summary>
+    public override string? Noise => (int)(Fields.GetFloat("sounds") ?? 0f) is var n and >= 1 and <= 3 ? Noises[n - 1] : null;
 
     public bool IsOn { get; private set; }
 

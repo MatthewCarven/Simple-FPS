@@ -20,4 +20,13 @@ public readonly record struct Box(Vector3 Min, Vector3 Max)
         && Min.Z - Reach <= max.Z + Reach && Max.Z + Reach >= min.Z - Reach;
 
     public Box Offset(Vector3 by) => new(Min + by, Max + by);
+
+    public bool Contains(Vector3 point) =>
+        point.X >= Min.X && point.X <= Max.X && point.Y >= Min.Y && point.Y <= Max.Y && point.Z >= Min.Z && point.Z <= Max.Z;
+
+    /// <summary>The smallest box holding both.</summary>
+    public Box Union(Box other) => new(Vector3.Min(Min, other.Min), Vector3.Max(Max, other.Max));
+
+    /// <summary>Grown by the given amount on each side, along each axis.</summary>
+    public Box Grow(Vector3 by) => new(Min - by, Max + by);
 }

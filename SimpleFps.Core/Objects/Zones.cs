@@ -55,13 +55,13 @@ public sealed class Teleporter : TouchObject
         float radians = float.DegreesToRadians(yaw);
         var facing = new Vector3(MathF.Cos(radians), MathF.Sin(radians), 0);
 
+        Vector3 from = s.Position;
         s.Position = map.Settle(position, s);
         s.Velocity = (facing * s.FlatSpeed) + (Vector3.UnitZ * s.Velocity.Z);
         s.Teleports++;
         s.TeleportYaw = yaw;
-
-        // TODO 4c: play the teleporter's sound from 4a here, at both ends.
-        map.Report(new MapEvent(MapEventKind.Teleported, Entity, player));
+        s.GroundMover = 0;
+        map.Teleported(Entity, player, from, s.Position);
     }
 }
 
