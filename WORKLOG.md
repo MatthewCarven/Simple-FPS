@@ -563,3 +563,101 @@ Not checked: walking off `q2pduel1`'s ledge standing up, by hand. Sideways wind 
 no longer push you while you fall through them, which no one has tried; `q2e3m5`'s chains of pushes are the
 likeliest to notice. Matthew also looked at `q2dm2` (an original level, kept out of tuning) from the main
 folder, which runs `master` without 4b: its lifts are `func_plat` and `func_train`, which 4c builds.
+
+## 2026-11-26: milestone 4c, moving things
+
+Built in its own worktree once 4a and 4b were merged. Doors, lifts, buttons, trains, spinning things, walls and
+pools are live in the simulation at 60 ticks (`SimpleFps.Core/Objects`), written from how the entities are
+documented and seen to behave, not from the original game's code.
+
+Asked Matthew one round, and every recommendation was taken:
+- Doors and lifts back off when you're in their way, as agreed. Trains, spinning things, crusher doors and doors
+  that never close again wait for you to move instead, since the original's kept pressing and hurt you.
+- Leaving a moving thing keeps all of its speed, whichever way you leave: jump, walk off an edge, or step onto the
+  floor. So a lift going down gives a weaker jump, and a train throws you off its side. Landing on one takes its
+  flat speed off yours, so a player's own speed is always relative to what they stand on, and jumping in place
+  on a train lands you back on it.
+- A spinning floor (`q2pduel5` has three) carries you round without turning your view.
+- A triggered sound spot whose file has a cue point loops on for good once set off, as in the original. That's 4
+  speakers in 3 maps (`risc1`'s two hums, `q2start`'s hum and `refuge`'s drip), all sounds made to loop. The
+  other 10 one-off speakers with cue points have no name, so nothing can set them off.
+
+How it works. Every entity with a brush model of its own is a brush object with a pose: a position and pitch, yaw
+and roll. Players move in a collision world (`MoverCollision`) that sweeps the world's brushes and then each
+brush model in its own space where it is now, turning the hit back. A turned model is swept with the body's box
+unturned, as the original did, which is exact at right angles and a little generous in between. Point contents
+include them too, so a `func_water` pool is water you swim in. After players move each tick, every brush object
+that wants to move proposes its next pose. It carries whoever stands on it and shoves whoever it would move into
+by the same move; if that leaves anyone stuck, nothing moves and it's told it's blocked. A rider the move would
+leave stuck but who isn't in its way is left behind, as on a lift going down past a ledge. Players remember the
+brush model underfoot (`PlayerState.GroundMover`), which is how riding and the speed rule work.
+
+What's in:
+- `func_door` slides along its angle, its size less `lip`, at twice its `speed`, as the original moved sliding doors
+  in deathmatch. `func_door_rotating` swings `distance` degrees about Z, X or Y. `func_water` moves like a door and
+  blocks no one. All three open when used, close after `wait` (-1 never), and toggle with flag 32. A door with no
+  name opens when you come within 60 units of its sides, at most once a second, so standing by it keeps it open.
+  Doors in a `team` move as one, with speeds shared out so all arrive together, and only the first is heard. A
+  named door with a `message` says it when touched, every five seconds, until it's used. A door fires its targets
+  each time it starts opening.
+- `func_door_secret` steps back by its own size, pauses a second, slides along its angle, and after `wait` (5 if
+  unset) comes back the same way. Only one with a name can open now; one without opens to a shot.
+- `func_plat` rests at the bottom and calls itself up when you stand over its top. It goes down 3 seconds after
+  reaching the top, or a second after the last person steps off, so you ride up, never down, as in the original. A
+  named lift waits at the top until used. Its `accel` and `decel` are read as the original read them, ten times the
+  number in units a second squared, so the 145 lifts that say 500 get going almost at once, and one that says
+  nothing takes 0.4 seconds to reach speed.
+- `func_train` runs its `path_corner`s with its lowest corner on each, firing each corner's `pathtarget` and waiting
+  its `wait`. A wait of -1 stops it until it's used again. A corner's `speed` changes the train's, flag 1 on a
+  corner is jumped to, and where several corners share a name it picks one from the map's fixed sequence.
+- `func_rotating` spins at `speed` degrees a second and starts or stops when used. `func_button` is pressed in by
+  touching it (only one with neither a name nor `health`) or by name, fires its targets once in, and comes back
+  after `wait`. `func_wall` is simply there, or comes and goes when used. `func_areaportal` is a portal doors open.
+- Things taken out by a killtarget vanish, and stop their moving sound.
+- The game draws each brush object where the simulation has it, between ticks as the camera is (`MoverView`). A
+  lift's carrying is left out of the camera's smoothing of steps, which would otherwise trail behind on a lift.
+- Sounds: doors' `doors/dr1_*` unless `sounds` is 1, lifts' `plats/pt1_*`, a train's `noise` while it moves,
+  buttons' `switches/butn2` unless `sounds` is 1, and pools' `world/mov_watr` and `stp_watr` (sounds 1 or 2). Start
+  and stop sounds come from the middle of the thing and are heard wherever distance allows, as the original sent
+  them to everyone; a moving loop is heard from wherever any part of the thing can be seen. Teleporting plays
+  `misc/tele1` at both ends, and pads hum (`world/amb10`), as the original's did. A push zone's `misc/windfly`
+  follows the player it caught, at most every 1.5 seconds. Every message plays `misc/talk1`, or a trigger's own
+  `sounds` (1 secret, 2 talk, 3 a click), as in the original, where a trigger's sound only came with its message.
+  A one-off whose file has a cue point loops from there until a sound from the same thing cuts it, which also
+  makes a pool's moving sound last until its stop sound.
+- Closed doors cut sound off: maps now bake their areas and area portals (`BakeFile.Version` 4, so every map bakes
+  again once). Every portal starts closed, as in the original, and a door opens its portals while it's away from
+  where it was built. A sound is heard only when its area and the listener's are joined.
+- Brush entities with keys nothing reads list them once per map, and the things that need a shot are listed.
+
+Content findings, from the new collection test: 300 of the 375 maps have brush objects: 1,096 `func_door`, 566
+`func_wall`, 388 `func_plat`, 348 `func_button`, 218 `func_door_rotating`, 173 `func_train`, 81 `func_door_secret`,
+79 `func_rotating` and 26 `func_water`. 182 area portals in 22 maps. Set off and run for 15 seconds, everything
+moves except walls and about 50 doors, buttons and trains whose move comes to nothing (a `lip` as big as the door,
+or a path with nowhere to go). Waiting for shots: 88 buttons, 207 doors and every secret door with no name. Keys
+nothing reads, by maps: a lift's `wait` (13), a swinging door's or secret door's `lip` (11 and 8), a train's
+`sounds` (8), and a few typos such as `minelight`.
+
+My calls from memory of the original, worth a look if something feels off (also in TODO.md): sliding doors at twice
+their speed; a button with no `wait` back after 3 seconds, though its notes said 1; the lift `accel` reading; a train
+stopped at a corner that waits for ever carries on when used again, where the original's stayed put unless it had
+flag 2; a use aimed at the second door of a team works the whole team, where the original ignored it.
+
+Checked:
+- 429 tests pass: the 375 from before and 54 new, over small worlds of boxes: each mover type, collision with
+  moved and turned models, riding, shoving, backing off, waiting, the speed you keep jumping off a lift or a train
+  and walking off one, area portals, every sound, unknown keys, and a whole-collection run. The build has no warnings.
+- Headless smoke tests on `ringbase`, `redpen` and `q2pduel1` end exactly where they did on master (speed 209 at
+  <140.03125, 693.5033, -65.69096>, speed 103 at <1564.2627, -2463.7998, -375.96875>, speed 209 at <-249.76724,
+  -487.52664, 480.86456>). `ringbase`'s 4 trains and `redpen`'s doors and lifts run, but none crosses the hop's path.
+  `rene09` and `rene16` pass too.
+- By hand, Matthew said lifts and doors work on `rene09`, and the train works: jumping in place on it lands you
+  back on it. On `redpen` buttons work, and pressing against a named door showed its message, "Closed by Prison
+  Security". Matthew also opened `q2dm8`, `q2dm2` and `q2e2m7` from the list (original levels, so kept out of tuning).
+  None of the five game logs shows an error.
+
+Not checked by hand: a lift launch (jumping while a lift rises), walking off a moving train, the swinging door,
+closed doors cutting sound off, and how the view looks while riding. Nobody has commented on the sounds yet. All of
+those are covered by Core tests only. The calls I made from memory of the original haven't been compared with the
+original game. Crushing and everything that opens to a shot wait for milestone 5, and `func_plat2`,
+`func_conveyor`, `func_object` and `trigger_elevator` aren't built (TODO.md).

@@ -81,29 +81,49 @@ zones 40, relays 24, hurt zones 23, `func_wall` 65, ambient sound spots (`target
 - [ ] Sideways wind and carry zones no longer push you while you fall through them. Watch for a map that
       needed it; `q2e3m5`'s chains of pushes are the likeliest.
 
-4c, moving things (after 4a and 4b):
-- [ ] Doors (`func_door`, `func_door_rotating`, `func_door_secret`), lifts (`func_plat`), trains
+4c, moving things (after 4a and 4b), built 2026-11-26:
+- [x] Doors (`func_door`, `func_door_rotating`, `func_door_secret`), lifts (`func_plat`), trains
       (`func_train` with `path_corner`), spinning things (`func_rotating`), buttons (`func_button`),
-      `func_wall` and `func_water`.
-- [ ] Players collide with them, ride them, and get pushed by them. A blocked door or lift backs off
-      until damage exists.
-- [ ] Jumping off a moving lift or train keeps its speed (Matthew).
-- [ ] Their sounds, from 4a. Also the teleporter's, at both ends (a TODO in `Teleporter.Touch`), and the
-      push zone's wind, from the `Pushed` event. Triggered `target_speaker`s can listen for the `Used` event.
-- [ ] Trigger sounds (`sounds` and `noise` keys on triggers), which 4b left out.
-- [ ] Closed doors cut sounds off, as in the original (the map's areas and area portals). Until then every
-      area counts as joined.
-- [ ] Triggered speakers: call `TargetSpeakers.Use` when a trigger fires one (4b's `Used` event). Ask
-      Matthew first: the original loops a one-off sound for ever if its file has a cue point (34 of the
-      244 sounds the maps name), where ours play once.
+      `func_wall` and `func_water`. Done.
+- [x] Players collide with them, ride them, and get pushed by them. A blocked door or lift backs off
+      until damage exists. Done: trains, spinning things, crusher doors and doors that never close wait
+      for you instead (Matthew).
+- [x] Jumping off a moving lift or train keeps its speed (Matthew). Done: all of it, whichever way you
+      leave, and landing on one takes its flat speed off yours (Matthew).
+- [x] Their sounds, from 4a. Also the teleporter's, at both ends, and the push zone's wind. Done, plus
+      the teleporter pad's hum, as in the original.
+- [x] Trigger sounds. Done: a trigger's `sounds` plays with its message, and every other message plays
+      the talk sound, as in the original. No trigger in the maps has a `noise` key.
+- [x] Closed doors cut sounds off, as in the original. Done, through the map's areas and
+      `func_areaportal`.
+- [x] Triggered speakers. Done: Matthew chose the original's for-ever loop for a one-off with a cue
+      point. It affects 4 speakers in 3 maps (`risc1`, `q2start`, `refuge`).
+- [x] Matthew: try doors, a lift, a train and a button by hand. Done 2026-11-26: lifts, doors and the
+      train on `rene09` work, and jumping in place on the train lands you back on it; buttons work on
+      `redpen`, and a named door shows its message when pressed against.
+- [ ] Matthew: still to try by hand: a lift launch (jump while a lift rises, on `rene09`), walking off
+      the moving train, the swinging door and closed doors cutting sound off (both on `redpen`), and
+      whether the view stays smooth while riding. No sounds have been commented on yet.
+- [ ] Not built, listed in each map's log: `func_plat2` (5, a later game's lift), `func_conveyor` (1),
+      `func_object` (2) and `trigger_elevator` (4 maps). `func_explosive` (63) waits for milestone 5.
+- [ ] My calls from memory of how the original behaved, worth a look if something feels off: sliding
+      doors go twice their `speed` (the original's deathmatch rule); a button with no `wait` comes back
+      after 3 seconds (its notes said 1); a lift's `accel` of 500 means almost at once; a train stopped at
+      a corner that waits for ever carries on when used again, where the original's stayed put unless it
+      had flag 2; a use aimed at the second door of a team works the whole team, where the original
+      ignored it.
 
 ## Milestone 5
 - [ ] The map objects that need damage: buttons you shoot (`health` key), `func_explosive`, crushing
       (`dmg` key), hurt zones (kept by 4b in `MapObjects.HurtZones`, with their damage and flags).
+      4c lists what waits: 88 buttons, 207 doors and most secret doors open to a shot (`func_door_secret`
+      with no name always does). A `func_wall` that appears on someone should kill them, as the
+      original's did; for now movement pushes them out.
 - [ ] Telefrags: arriving through a teleporter onto someone.
 
 ## Milestone 6
 - [ ] Bake MD2 models (moved from milestone 3).
+- [ ] Bot paths need to know about lifts, doors and trains, and that a lift only carries you up.
 
 ## Milestone 7
 - [ ] The server owns the movement settings and sends them to each player on joining. Only the host,
@@ -119,7 +139,8 @@ zones 40, relays 24, hurt zones 23, `func_wall` 65, ambient sound spots (`target
 - [ ] An options menu with invert Y (Matthew plays inverted) and mouse speed. These belong to each
       player, so they stay out of `MoveSettings`, which the server will own. Mouse speed is fixed at
       0.1 degrees a pixel in `LocalPlayer.cs` until then.
-- [ ] Moving water and lava, flowing surfaces, flickering lights and animated textures.
+- [ ] Moving water and lava, flowing surfaces, flickering lights and animated textures. Buttons and some
+      doors and walls flip to their texture's next frames when used (flags 8 and 16, `ANIMATED`).
 - [ ] 33 maps are missing at least one texture. Most missing names are `gothic_*`, so check whether
       those maps came from another game's texture set.
 - [ ] Lava and slime do nothing yet. Add damage when health exists.
