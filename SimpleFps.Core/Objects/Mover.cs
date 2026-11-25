@@ -107,6 +107,9 @@ public abstract class Mover : BrushObject
         }
     }
 
+    /// <summary>Taken out of the map: it stops, and so does its moving sound.</summary>
+    internal void Vanish(MapObjects map) => Halt(map);
+
     /// <summary>Puts it straight at a pose, as a train jumping to a teleporting corner does. Nobody riding it is carried, and it has no speed to give.</summary>
     private protected void Jump(Pose to)
     {

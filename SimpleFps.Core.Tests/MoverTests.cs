@@ -812,6 +812,36 @@ public class MoverTests
     }
 
     [Fact]
+    public void ADoorThatStartsOpenLeavesItsPortalOpenUntilItShuts()
+    {
+        (Simulation sim, MapObjects map) = World(
+            """
+            { "classname" "func_door" "model" "*1" "angle" "90" "targetname" "d" "target" "gap" "spawnflags" "1" "wait" "-1" }
+            { "classname" "func_areaportal" "targetname" "gap" "style" "1" }
+            """,
+            [B(200, -64, 0, 216, 64, 128)],
+            areas: TwoAreas);
+        Assert.True(map.Links.Joined(1, 2));
+        Only<Door>(map).Use(map, -1);
+        RunUntil(sim, () => Only<Door>(map).State == DoorState.Open);
+        Assert.False(map.Links.Joined(1, 2));
+    }
+
+    [Fact]
+    public void AMoverTakenOutStopsItsMovingSound()
+    {
+        (Simulation sim, MapObjects map) = World("""
+            { "classname" "func_door" "model" "*1" "angle" "90" "targetname" "d" }
+            { "classname" "trigger_relay" "targetname" "go" "killtarget" "d" }
+            """, B(200, -64, 0, 216, 64, 128));
+        Only<Door>(map).Use(map, -1);
+        Run(sim, 5);
+        map.FirstNamed("go")!.Use(map, -1);
+        Assert.False(Assert.Single(map.Sounds.Loops).On);
+        Assert.False(Only<Door>(map).Present);
+    }
+
+    [Fact]
     public void APortalNoDoorNamesOpensAndClosesWhenUsed()
     {
         (Simulation _, MapObjects map) = World("""{ "classname" "func_areaportal" "targetname" "gap" "style" "1" }""", [], areas: TwoAreas);

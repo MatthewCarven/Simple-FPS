@@ -285,6 +285,9 @@ public sealed class Door : Mover
         });
     }
 
+    /// <summary>Sets its portals for where it starts: open if it starts open.</summary>
+    internal void Start(MapObjects map) => UpdatePortals(map);
+
     /// <summary>Its portals are open unless it rests where it was built, which is where they are.</summary>
     private void UpdatePortals(MapObjects map)
     {

@@ -453,6 +453,11 @@ public sealed class MapObjects
         if (!o.Removed)
         {
             o.Removed = true;
+            if (o is Mover mover)
+            {
+                mover.Vanish(this);
+            }
+
             Report(new MapEvent(MapEventKind.Removed, o.Entity, -1));
         }
     }
@@ -879,6 +884,7 @@ public sealed class MapObjects
     private void WireDoor(Door door)
     {
         door.Portals.AddRange(PortalsNamed(door.Target));
+        door.Start(this);
         if (door.Leader != door || door.Type == Door.Kind.Water)
         {
             return;
