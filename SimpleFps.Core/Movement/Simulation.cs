@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using SimpleFps.Core.Collision;
 using SimpleFps.Core.Combat;
 using SimpleFps.Core.Objects;
+using SimpleFps.Core.Pickups;
 using SimpleFps.Core.Sounds;
 using SimpleFps.Core.Weapons;
 
@@ -32,14 +33,17 @@ public sealed partial class Simulation
     /// objects, players move in its <see cref="MapObjects.Collision"/>, which holds them where they are now.
     /// </param>
     /// <param name="arsenal">The guns, with the numbers each shot reads. A fresh copy of the built-in one if left out.</param>
-    public Simulation(ICollisionWorld world, MoveSettings settings, MapObjects? objects = null, Arsenal? arsenal = null)
+    /// <param name="pickups">What you spawn with and what pickups give. A fresh copy of the built-in rules if left out.</param>
+    public Simulation(ICollisionWorld world, MoveSettings settings, MapObjects? objects = null, Arsenal? arsenal = null, PickupRules? pickups = null)
     {
         Settings = settings;
         Objects = objects ?? MapObjects.Empty();
         Arsenal = arsenal ?? Arsenal.Load();
+        Pickups = pickups ?? PickupRules.Load();
         _shotWorld = objects?.Collision ?? world;
         _bodies = new BodyCollision(_shotWorld, _players);
         _move = new PlayerMove(_bodies, settings);
+        Objects.Stock(this);
     }
 
     public MoveSettings Settings { get; }
@@ -157,7 +161,7 @@ public sealed partial class Simulation
             return;
         }
 
-        s.Health -= amount;
+        s.Health -= amount - Soak(ref s, amount, damage.Cause);
         _events.Add(new GameEvent(GameEventKind.Hurt, player, damage.Attacker, amount, damage.Point, damage.Cause, damage.Gun));
         if (s.Dead)
         {
@@ -223,6 +227,7 @@ public sealed partial class Simulation
         Objects.Ride(ref state, before);
         Objects.Touch(i, ref state, cmd, Settings);
         TakeFall(i, before, state);
+        Drain(ref state);
     }
 
     /// <summary>

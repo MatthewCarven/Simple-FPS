@@ -3,7 +3,9 @@ using System.Numerics;
 using SimpleFps.Core.Bake;
 using SimpleFps.Core.Bsp;
 using SimpleFps.Core.Collision;
+using SimpleFps.Core.Combat;
 using SimpleFps.Core.Movement;
+using SimpleFps.Core.Pickups;
 using SimpleFps.Core.Sounds;
 
 namespace SimpleFps.Core.Objects;
@@ -99,12 +101,17 @@ public sealed class MapObjects
     private readonly List<string> _problems = [];
     private readonly HashSet<string> _problemSet = new(StringComparer.Ordinal);
     private readonly Dictionary<int, long> _pushReportAt = [];
+    private readonly List<Pickup> _pickups = [];
+    private readonly List<Pickup> _wearing = [];
     private readonly ICollisionWorld? _world;
     private readonly IBrushModels? _models;
     private MoverCollision? _collision;
     private long _order;
     private int _depth;
     private uint _random = 0x9E3779B9u;
+
+    /// <summary>Pickups' own dice, so picking a team's turn never shifts the choices trains make.</summary>
+    private uint _pickupRandom = 0x7F4A7C15u;
 
     private MapObjects(ICollisionWorld? world, IBrushModels? models, MapAreas areas)
     {
@@ -124,6 +131,12 @@ public sealed class MapObjects
     public IReadOnlyList<PushZone> PushZones { get; private set; } = [];
 
     public IReadOnlyList<HurtZone> HurtZones { get; private set; } = [];
+
+    /// <summary>Every gun, ammo, health and armour spot, in the map's order, whether or not it's a kind we build (5c).</summary>
+    public IReadOnlyList<Pickup> Pickups => _pickups;
+
+    /// <summary>Whoever gives players what pickups hold: the simulation in charge of this map, or null, when pickups never appear.</summary>
+    internal IPickupTaker? Taker { get; private set; }
 
     /// <summary>Walls, pools, doors, lifts, buttons, trains and spinning things, in the map's order.</summary>
     public IReadOnlyList<BrushObject> Brushes => _brushes;
@@ -208,6 +221,11 @@ public sealed class MapObjects
                 map._touchables.Add(touchable);
             }
 
+            if (made is Pickup pickup)
+            {
+                map._pickups.Add(pickup);
+            }
+
             if (made is BrushObject brush)
             {
                 map._brushes.Add(brush);
@@ -234,13 +252,7 @@ public sealed class MapObjects
         map.Teleporters = map._objects.OfType<Teleporter>().ToList();
         map.PushZones = map._objects.OfType<PushZone>().ToList();
         map.HurtZones = map._objects.OfType<HurtZone>().ToList();
-        map.Unhandled = map._objects
-            .Where(o => !o.Handled)
-            .GroupBy(o => o.ClassName)
-            .Select(g => (g.Key, g.Count()))
-            .OrderByDescending(g => g.Item2)
-            .ThenBy(g => g.Key, StringComparer.Ordinal)
-            .ToList();
+        map.CountUnhandled();
 
         foreach (Teleporter teleporter in map.Teleporters)
         {
@@ -387,6 +399,7 @@ public sealed class MapObjects
             action();
         }
 
+        WatchWearing(players);
         foreach (BrushObject b in _brushes)
         {
             b.StartTick();
@@ -547,6 +560,143 @@ public sealed class MapObjects
         }
     }
 
+    /// <summary>
+    /// Puts a simulation in charge of the map's pickups: each learns what it hands out, the kinds we
+    /// build appear (or wait to be triggered), and each team puts out one of its members, picked at
+    /// random among the kinds we build (Matthew, 2026-12-07). The rest stay listed as not handled yet.
+    /// </summary>
+    internal void Stock(IPickupTaker taker)
+    {
+        Taker = taker;
+        _wearing.Clear();
+        foreach (Pickup p in _pickups)
+        {
+            p.Team = [];
+            p.Stock(taker.Identify(p.ClassName));
+            if (!p.Handled)
+            {
+                continue;
+            }
+
+            if (p.AppearsWhenTriggered && p.TargetName is null)
+            {
+                Problem($"{p.ClassName} at {Where(p.Fields)} appears only when triggered, but has no name, so it never appears");
+            }
+
+            foreach (string key in p.Fields.Fields.Keys)
+            {
+                if (!key.StartsWith('_') && !CommonKeys.Contains(key) && key != "count")
+                {
+                    Problem($"{p.ClassName} has key \"{key}\", which nothing reads, so it has no effect");
+                }
+            }
+        }
+
+        foreach (IGrouping<string, Pickup> team in _pickups
+            .Where(p => p.Handled && p.Fields["team"] is not null)
+            .GroupBy(p => p.Fields["team"]!, StringComparer.Ordinal))
+        {
+            List<Pickup> members = team.ToList();
+            if (members.Count < 2)
+            {
+                continue;
+            }
+
+            foreach (Pickup p in members)
+            {
+                p.Team = members;
+            }
+
+            List<Pickup> taking = members.Where(p => p.InPlay).ToList();
+            if (taking.Count > 1)
+            {
+                Pickup first = taking[(int)(NextPickupRandom() % (uint)taking.Count)];
+                foreach (Pickup p in taking.Where(p => p != first))
+                {
+                    p.Stand();
+                }
+            }
+        }
+
+        CountUnhandled();
+    }
+
+    /// <summary>A player picked something up: word for the game, its sound, its targets, and when it comes back.</summary>
+    internal void PickedUp(Pickup p, int player, PickupTaken taken, int spawns)
+    {
+        Report(new MapEvent(MapEventKind.PickedUp, p.Entity, player, taken.Text));
+        PlayAt(p, taken.Sound);
+        UseTargets(p, player);
+        if (taken.WearsOff)
+        {
+            p.StartWearing(player, spawns, taken.ComeBackTicks);
+            _wearing.Add(p);
+        }
+        else
+        {
+            Schedule(taken.ComeBackTicks, () => p.ComeBack(this));
+        }
+    }
+
+    /// <summary>Whose turn it is at a team's spot: any of the team still in play, picked at random, or just this one.</summary>
+    internal Pickup PickTurn(Pickup p)
+    {
+        List<Pickup> taking = p.Team.Where(m => m.InPlay).ToList();
+        return taking.Count > 1 ? taking[(int)(NextPickupRandom() % (uint)taking.Count)] : p;
+    }
+
+    /// <summary>A pickup's sound from its middle, cutting off its last one.</summary>
+    internal void PlayAt(Pickup p, string? sound)
+    {
+        if (!string.IsNullOrEmpty(sound))
+        {
+            Sounds.Play(new SoundEvent(sound, p.Volume.Centre, Emitter: p.Entity + 1));
+        }
+    }
+
+    /// <summary>
+    /// Health that wears off starts counting down to coming back once the extra it gave is gone:
+    /// its taker is back at 100 or below, dead, or gone.
+    /// </summary>
+    private void WatchWearing(Span<PlayerState> players)
+    {
+        for (int i = _wearing.Count - 1; i >= 0; i--)
+        {
+            Pickup p = _wearing[i];
+            if (!p.Removed && p.Wearer < players.Length)
+            {
+                ref PlayerState w = ref players[p.Wearer];
+                if (!w.Dead && w.Spawns == p.WearerSpawns && w.Health > Vitals.StartHealth)
+                {
+                    continue;
+                }
+            }
+
+            _wearing.RemoveAt(i);
+            if (!p.Removed)
+            {
+                Schedule(p.ComeBackTicks, () => p.ComeBack(this));
+            }
+        }
+    }
+
+    private uint NextPickupRandom()
+    {
+        _pickupRandom ^= _pickupRandom << 13;
+        _pickupRandom ^= _pickupRandom >> 17;
+        _pickupRandom ^= _pickupRandom << 5;
+        return _pickupRandom;
+    }
+
+    private void CountUnhandled() =>
+        Unhandled = _objects
+            .Where(o => !o.Handled)
+            .GroupBy(o => o.ClassName)
+            .Select(g => (g.Key, g.Count()))
+            .OrderByDescending(g => g.Item2)
+            .ThenBy(g => g.Key, StringComparer.Ordinal)
+            .ToList();
+
     private static string Where(BspEntity e) =>
         e["model"] is { } model ? model : EntityKeys.Origin(e).ToString("F0", CultureInfo.InvariantCulture);
 
@@ -655,10 +805,10 @@ public sealed class MapObjects
         }
     }
 
-    /// <summary>The floor under a point, as the top of whatever is below it, or a guess without a world.</summary>
-    private Vector3 Floor(Vector3 origin)
+    /// <summary>The floor under a point, as the top of whatever is below it, or <paramref name="drop"/> below it without one.</summary>
+    private Vector3 Floor(Vector3 origin, float drop = PadDrop)
     {
-        Vector3 fallback = origin - (Vector3.UnitZ * PadDrop);
+        Vector3 fallback = origin - (Vector3.UnitZ * drop);
         if (_world is null)
         {
             return fallback;
@@ -748,6 +898,12 @@ public sealed class MapObjects
                 Vector3 origin = EntityKeys.Origin(e);
                 return new Teleporter(index, e, Teleporter.PadTouch.Offset(origin), Floor(origin));
             }
+        }
+
+        if (Pickup.IsPickupClass(name))
+        {
+            // Dropped to the floor below, as the original dropped them; with none near, it stays where its box's bottom was.
+            return new Pickup(index, e, Floor(EntityKeys.Origin(e), Pickup.HalfWidth));
         }
 
         bool trigger = name is "trigger_multiple" or "trigger_once" or "trigger_push" or "trigger_hurt" or "trigger_teleport";

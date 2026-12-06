@@ -1068,3 +1068,38 @@ Steps, each committed and checked with Matthew before the next: 1, the simulatio
 coming back, teams, triggered pickups, spawning with the sidearm, armour soak, the drain over 100, tests); 2, what
 you see and hear (shapes, outlines, HUD line and flash, sounds, the panel); 3, his hand test and tuning, and the
 docs.
+
+## 2026-12-07: milestone 5c step 1, pickups in the simulation
+
+Nothing to see yet: this is the simulation side, with tests. Step 2 draws and plays it.
+- `SimpleFps.Core/Pickups/pickups.json` (embedded, like the arsenal) holds what you spawn with (the sidearm), the
+  seconds each kind takes to come back, the most health and armour, the drain, the soak, the sounds, and the eight
+  health and armour kinds with their amounts. Ammo amounts stay in the arsenal (`pickup` on each ammo kind,
+  `pickupAmmo` on each gun); `arsenal.json` itself is untouched, as 5b is editing it. `PickupRules` reads it, finds
+  what a spot hands out, and lists every number for the panel (`Tunables`), saved and read back as a flat file the
+  way the guns' numbers are, for step 2.
+- Every `item_*`, `weapon_*` and `ammo_*` entity becomes a `Pickup` map object, sitting on the floor below where
+  the map put it. They stay hidden and listed as not handled until a simulation stocks them (`Objects.Stock`, from
+  its constructor), so map objects on their own behave as before. Stocking learns each one's kind, puts out one
+  member of each team (picked by a random number of their own, so trains' fork choices are untouched), and
+  reports flag-1 pickups with no name, which never appear, and keys nothing reads (`wait`, on 5 maps).
+- Touching one gives what it holds, unless you can't use any of it (full of that ammo, health or armour), when it
+  stays for someone else. Taking it reports a `PickedUp` map event with the HUD's line, plays its sound at the spot,
+  fires its `target`, and starts its kind's countdown. The big health instead waits until its taker's extra has
+  drained away (or they die or come back) before counting down. Coming back plays the respawn sound at the spot.
+- You spawn with the sidearm, or while it isn't built, the shotgun standing in with 10 shells. A new gun comes up at
+  once if you're holding the spawn gun; otherwise it waits on its key. Armour soaks two-thirds of every hit but
+  falls, and the `Hurt` event's amount is what the hit took in all, so the damage numbers show health and armour
+  together. Health over 100 drains a point a second.
+- The panel's "Spawn with every gun" switch is in the rules (`SpawnWithEveryGun`, not saved in the defaults file):
+  on, everyone spawns as in 5a, with every built gun and each ammo at its `start`. Gun tests use it.
+- 45 new tests in `PickupTests`, and `PickupCollectionTests` stocks every deathmatch map: 347 of them (q2dm1 to q2dm8
+  and the edits of them left out, as Matthew keeps them out of testing), 18,923 common pickups, every one
+  recognised, all 23 common kinds seen. The rare ones (quad 167 maps' worth, pack 106, adrenaline 92 and on down to
+  one-offs from mods) are counted in its output and left as they were.
+- The smoke test now gives each gun before firing it, and says how many pickups are out and what the hop picked up.
+  The hop ends exactly where master's does on all four maps. On redpen it runs over a grenades and a shells spot,
+  and on q2pduel1 over a shells and a cells spot: picking them up doesn't move anyone.
+
+All 556 tests pass and the build has no warnings. Not checked: nothing of this can be seen or heard yet, and no
+one has played it.

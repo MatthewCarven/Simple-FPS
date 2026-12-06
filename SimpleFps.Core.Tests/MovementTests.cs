@@ -1,6 +1,7 @@
 using System.Numerics;
 using SimpleFps.Core.Collision;
 using SimpleFps.Core.Movement;
+using SimpleFps.Core.Weapons;
 
 namespace SimpleFps.Core.Tests;
 
@@ -212,9 +213,14 @@ public class MovementTests
     [Fact]
     public void RecoilInTheAirPushesYouBackwards()
     {
-        var sim = new Simulation(new TestWorld().Floor(), new MoveSettings());
+        var sim = new Simulation(new TestWorld().Floor(), new MoveSettings(), pickups: TestRules.EveryGun());
         int player = sim.AddPlayer(new Vector3(0, 0, 2000));
-        float kick = sim.Arsenal.Find("shotgun")!.Kick;
+        Gun shotgun = sim.Arsenal.Find("shotgun")!;
+        float kick = shotgun.Kick;
+        for (int i = 0; i <= Simulation.RaiseTicks; i++)
+        {
+            sim.Tick([new MoveCommand(180, 0, 0, 0, Pick: i == 0 ? shotgun.Slot : 0)]);
+        }
 
         // Facing -X while firing the shotgun for a second and a bit: two shots thrust the player along +X.
         for (int i = 0; i < GameInfo.TickRate + 1; i++)
@@ -230,8 +236,9 @@ public class MovementTests
     public void RecoilAloneCanTakeAHopperPastRunSpeed()
     {
         var world = new TestWorld().Floor();
-        var sim = new Simulation(world, new MoveSettings { EndlessAmmo = true });
+        var sim = new Simulation(world, new MoveSettings { EndlessAmmo = true }, pickups: TestRules.EveryGun());
         sim.AddPlayer(new Vector3(0, 0, 24));
+        sim.Tick([new MoveCommand(180, 0, 0, 0, Pick: sim.Arsenal.Find("shotgun")!.Slot)]);
         sim.Teleport(0, new Vector3(0, 0, FeetOnFloor));
 
         // Hopping backwards while firing the shotgun: the escape the plan wants kept.

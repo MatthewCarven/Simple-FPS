@@ -606,15 +606,21 @@ public partial class Main : Node
     private bool RunSmokeTest()
     {
         var world = new BspCollision(_map!.Collision);
-        var sim = new Simulation(world, _settings, MapObjects.Spawn(_map, world), _arsenal);
+        MapObjects objects = MapObjects.Spawn(_map, world);
+        var sim = new Simulation(world, _settings, objects, _arsenal);
         sim.AddPlayer(_spawn);
+        var picked = new List<string>();
         for (int i = 0; i < SmokeTestTicks; i++)
         {
             sim.Tick([new MoveCommand(i * 0.5f, 0, 1, 0, Jump: true)]);
+            picked.AddRange(objects.Events.Where(e => e.Kind == MapEventKind.PickedUp).Select(e => e.Text ?? ""));
         }
 
         PlayerState s = sim.Players[0];
         GD.Print($"after {SmokeTestTicks} ticks of hopping: speed {s.FlatSpeed:F0}, at {s.Position}");
+
+        // Pickups don't move anyone, so the hop ends where it did before 5c, whatever it picks up on the way.
+        GD.Print($"pickups: {objects.Pickups.Count(p => p.State != PickupState.Hidden)} of {objects.Pickups.Count} out; the hop picked up {(picked.Count > 0 ? string.Join(", ", picked) : "nothing")}");
         return s.FlatSpeed > 1f;
     }
 
@@ -632,6 +638,7 @@ public partial class Main : Node
             var sim = new Simulation(world, _settings, MapObjects.Spawn(_map, world), _arsenal) { SpawnSpots = SpawnSpot.Read(_map.Entities) };
             SpawnSpot start = sim.SpawnSpots.Count > 0 ? sim.SpawnSpots[0] : new SpawnSpot(_spawn, 0f);
             sim.AddPlayer(start.Origin, start.Yaw);
+            sim.Give(0, gun);
             for (int i = 0; i <= Simulation.RaiseTicks; i++)
             {
                 sim.Tick([new MoveCommand(start.Yaw, 0, 0, 0, Pick: i == 0 ? gun.Slot : 0)]);

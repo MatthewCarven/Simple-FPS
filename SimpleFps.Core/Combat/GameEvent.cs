@@ -4,7 +4,10 @@ namespace SimpleFps.Core.Combat;
 
 public enum GameEventKind
 {
-    /// <summary>A player lost <see cref="GameEvent.Amount"/> health. <see cref="GameEvent.Other"/> did it, or -1.</summary>
+    /// <summary>
+    /// A player took <see cref="GameEvent.Amount"/> damage, health and the armour that soaked part of
+    /// it together. <see cref="GameEvent.Other"/> did it, or -1.
+    /// </summary>
     Hurt,
 
     /// <summary>A player died. <see cref="GameEvent.Other"/> killed them, or -1.</summary>

@@ -40,28 +40,33 @@ public sealed partial class Simulation
         gun.Ammo < 0 || Settings.EndlessAmmo || s.Ammo[gun.Ammo] >= gun.AmmoPerShot;
 
     /// <summary>
-    /// Hands a player every gun that's built, with each kind of ammo at its starting amount, and the
-    /// lowest-numbered gun in their hand, ready. Until pickups (5c) this is how everyone spawns.
+    /// Hands a player the guns everyone spawns with (Matthew, 2026-12-07: only the sidearm), each
+    /// with the ammo it brings, and the lowest-numbered in their hand, ready. Pickups do the rest
+    /// (5c). The panel's "Spawn with every gun" hands out every built gun and each kind of ammo at
+    /// its starting amount instead, as everyone spawned before pickups.
     /// </summary>
     private void Arm(ref PlayerState s)
     {
         s.GunsHeld = 0;
         s.Ammo = default;
-        for (int k = 0; k < Arsenal.Ammo.Count; k++)
+        bool everyGun = Pickups.SpawnWithEveryGun;
+        for (int k = 0; k < Arsenal.Ammo.Count && everyGun; k++)
         {
             s.Ammo[k] = Arsenal.Ammo[k].Start;
         }
 
         Gun? first = null;
-        foreach (Gun gun in Arsenal.Guns)
+        foreach (Gun gun in everyGun ? Arsenal.Guns.Where(g => g.Ready) : SpawnGuns)
         {
-            if (gun.Ready)
+            s.GunsHeld |= 1 << gun.Index;
+            if (!everyGun && gun.Ammo >= 0)
             {
-                s.GunsHeld |= 1 << gun.Index;
-                if (first is null || gun.Slot < first.Slot)
-                {
-                    first = gun;
-                }
+                AddAmmo(ref s, gun.Ammo, gun.PickupAmmo);
+            }
+
+            if (first is null || gun.Slot < first.Slot)
+            {
+                first = gun;
             }
         }
 

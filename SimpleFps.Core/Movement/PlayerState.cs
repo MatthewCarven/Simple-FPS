@@ -98,8 +98,11 @@ public struct PlayerState
     /// <summary>Health left. At 0 or below the player is dead.</summary>
     public int Health;
 
-    /// <summary>Armour left, shown on the HUD. Nothing gives it or soaks hits with it until pickups (5c).</summary>
+    /// <summary>Armour left. It soaks part of each hit until it's used up (5c).</summary>
     public int Armour;
+
+    /// <summary>Ticks since health over 100 last drained a point.</summary>
+    public int DrainTicks;
 
     /// <summary>Ticks since dying, while dead.</summary>
     public int DeadTicks;

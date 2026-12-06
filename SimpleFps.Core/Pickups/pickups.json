@@ -1,0 +1,32 @@
+// What everyone spawns with, and what the maps' health and armour spots give (5c). What gun and ammo
+// spots give is in Weapons/arsenal.json: each gun's "spot" and "pickupAmmo", and each ammo kind's
+// "spot" and "pickup". Numbers are starting points, tuned by hand on the panel (Tab); the panel's
+// changes are saved apart from this file, in user://pickups.json, so this file stays the defaults.
+//
+// "spawnWith" names the guns everyone spawns with, by id (Matthew, 2026-12-07: only the sidearm).
+// While none of them is built, the lowest-numbered built gun stands in. Each comes with the ammo it
+// brings when picked up.
+//
+// "...Seconds" is how long a spot stays empty once picked up, by kind. The big health ("wearsOff")
+// waits until the extra it gave has drained away, and only then counts its "bigHealthSeconds".
+// Health marked "overMax" can take you past 100, up to "mostHealth"; anything over 100 drains back
+// "drainPerSecond". Armour is one kind: every armour spot adds to it, up to "mostArmour", and it
+// soaks "armourSoak" of each hit (not falls) until it's used up (Matthew, 2026-12-07, all of it).
+//
+// Sounds are files under content/sound, placeholders until we have our own.
+{
+  "spawnWith": ["sidearm"],
+  "gunSeconds": 30, "ammoSeconds": 30, "healthSeconds": 30, "armourSeconds": 20, "bigHealthSeconds": 20,
+  "mostHealth": 200, "drainPerSecond": 1, "mostArmour": 200, "armourSoak": 0.6667,
+  "gunSound": "misc/w_pkup.wav", "ammoSound": "misc/am_pkup.wav", "respawnSound": "items/respawn1.wav",
+  "items": [
+    { "id": "smallhealth",  "name": "Small health",  "spot": "item_health_small", "kind": "health", "amount": 2, "overMax": true, "sound": "items/s_health.wav" },
+    { "id": "health",       "name": "Health",        "spot": "item_health",       "kind": "health", "amount": 10, "sound": "items/n_health.wav" },
+    { "id": "largehealth",  "name": "Large health",  "spot": "item_health_large", "kind": "health", "amount": 25, "sound": "items/l_health.wav" },
+    { "id": "bighealth",    "name": "Big health",    "spot": "item_health_mega",  "kind": "health", "amount": 100, "overMax": true, "wearsOff": true, "sound": "items/m_health.wav" },
+    { "id": "shard",        "name": "Armour shard",  "spot": "item_armor_shard",  "kind": "armour", "amount": 2, "sound": "misc/ar2_pkup.wav" },
+    { "id": "lightarmour",  "name": "Light armour",  "spot": "item_armor_jacket", "kind": "armour", "amount": 25, "sound": "misc/ar1_pkup.wav" },
+    { "id": "mediumarmour", "name": "Medium armour", "spot": "item_armor_combat", "kind": "armour", "amount": 50, "sound": "misc/ar1_pkup.wav" },
+    { "id": "heavyarmour",  "name": "Heavy armour",  "spot": "item_armor_body",   "kind": "armour", "amount": 100, "sound": "misc/ar3_pkup.wav" }
+  ]
+}
