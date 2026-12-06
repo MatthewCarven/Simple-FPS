@@ -1015,5 +1015,6 @@ Matthew noticed that blocking a lift makes it reverse, where the original crushe
 more like real doors, which hurt you only when someone else makes them. Asked one question, and he took the
 recommendation: in 5d, a door or lift moving on its own keeps backing off, but one a player set going (pressed its
 button, or walked into its trigger) crushes whoever blocks it, and the kill is that player's. The map's own
-crushers (trains, spinning things and crusher doors with damage set) hurt as already planned. TODO's 5d list and
-PLAN.md's map objects row say so. Nothing built: it's 5d's.
+crushers (trains, spinning things and crusher doors with damage set) hurt as already planned. He added that
+someone only partly in the way takes only part of the damage, scaled by how much of their body is pressed on.
+TODO's 5d list and PLAN.md's map objects row say so. Nothing built: it's 5d's.

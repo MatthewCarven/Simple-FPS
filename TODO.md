@@ -234,7 +234,8 @@ from another game's code, and its numbers are tuned by hand on the panel.
       Doors and lifts (Matthew, 2026-12-07): one moving on its own keeps backing off, as now, but one a player
       set going (pressed its button, or walked into its trigger) crushes whoever blocks it, and the kill is
       that player's. The original crushed everyone; he prefers backing off as the rule, as more like real
-      doors, which hurt you only when someone else makes them.
+      doors, which hurt you only when someone else makes them. Only partly in its way, only part of the
+      damage (Matthew): it scales with how much of your body it presses on.
 - [ ] Hurt zones (kept by 4b in `MapObjects.HurtZones`, with their damage and flags), lava and slime.
 - [ ] Telefrags: arriving through a teleporter onto someone. A `func_wall` that appears on someone kills
       them, as the original's did; for now movement pushes them out.
