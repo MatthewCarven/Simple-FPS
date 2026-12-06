@@ -43,6 +43,13 @@ public class GunTests
 
     private static Gun Shotgun(Simulation sim) => sim.Arsenal.Find("shotgun")!;
 
+    /// <summary>Puts the shotgun in player 0's hand, up and ready. You spawn with the sidearm since 5b.</summary>
+    private static void TakeShotgun(Simulation sim)
+    {
+        Run(sim, Simulation.RaiseTicks + 2, Still with { Pick = Shotgun(sim).Slot });
+        Assert.Equal(Shotgun(sim).Index, sim.Players[0].Gun);
+    }
+
     /// <summary>
     /// A small arsenal for carrying and changing guns: three ready guns in slots 2, 4 and 9, a gun
     /// not built yet in slot 6, and as much ammo to start with as asked.
@@ -107,7 +114,7 @@ public class GunTests
     {
         Arsenal arsenal = Arsenal.Load();
 
-        foreach (string id in new[] { "sidearm", "pulsegun", "grenadelauncher", "bigblast" })
+        foreach (string id in new[] { "bigblast" })
         {
             Assert.False(arsenal.Find(id)!.Ready, id);
         }
@@ -309,6 +316,7 @@ public class GunTests
     {
         Simulation sim = Sim();
         sim.AddPlayer(Floor(0));
+        TakeShotgun(sim);
 
         Assert.Equal(3, CountShots(sim, (2 * GameInfo.TickRate) + 1, Fire()));
         Assert.Equal(0, CountShots(sim, GameInfo.TickRate - 2, Fire()));
@@ -319,6 +327,7 @@ public class GunTests
     {
         Simulation sim = Sim(settings: new MoveSettings { EndlessAmmo = true });
         sim.AddPlayer(Floor(0));
+        TakeShotgun(sim);
         Shotgun(sim).ShotsPerSecond = 24;
         Shotgun(sim).Kick = 0;
 
@@ -332,6 +341,7 @@ public class GunTests
     {
         Simulation sim = Sim();
         sim.AddPlayer(Floor(0));
+        TakeShotgun(sim);
 
         Run(sim, GameInfo.TickRate * 5);
         Assert.Equal(1, CountShots(sim, GameInfo.TickRate - 1, Fire()));
@@ -428,6 +438,7 @@ public class GunTests
         Simulation sim = Sim();
         sim.AddPlayer(Floor(0));
         sim.AddPlayer(Floor(200));
+        TakeShotgun(sim);
         Run(sim, 30);
         Gun shotgun = Shotgun(sim);
 
@@ -453,6 +464,7 @@ public class GunTests
         var world = new TestWorld().Floor().Box(new Vector3(1000, -4000, 0), new Vector3(1100, 4000, 4000));
         Simulation sim = Sim(settings: new MoveSettings { EndlessAmmo = true }, world: world);
         sim.AddPlayer(Floor(0));
+        TakeShotgun(sim);
         Run(sim, 10);
         Gun shotgun = Shotgun(sim);
         shotgun.ShotsPerSecond = GameInfo.TickRate;
@@ -508,6 +520,7 @@ public class GunTests
         Simulation sim = Sim(world: world);
         sim.AddPlayer(Floor(0));
         sim.AddPlayer(Floor(200));
+        TakeShotgun(sim);
         Run(sim, 30);
 
         sim.Tick([Fire()]);
@@ -538,6 +551,7 @@ public class GunTests
         sim.AddPlayer(Floor(0));
         sim.AddPlayer(Floor(150));
         sim.AddPlayer(Floor(300));
+        TakeShotgun(sim);
         Run(sim, 30);
 
         sim.Tick([Fire()]);
@@ -552,6 +566,7 @@ public class GunTests
         Simulation sim = Sim();
         sim.AddPlayer(Floor(0));
         sim.AddPlayer(Floor(150));
+        TakeShotgun(sim);
         Run(sim, 30);
         sim.Hurt(1, new Damage(500, Vector3.UnitZ, 0, DamageCause.Fall));
         Run(sim, 30);
@@ -574,6 +589,7 @@ public class GunTests
     {
         Simulation sim = Sim();
         sim.AddPlayer(new Vector3(0, 0, 2000));
+        TakeShotgun(sim);
         Gun shotgun = Shotgun(sim);
 
         // Facing -X in the air, where nothing eats the kick.
@@ -590,6 +606,8 @@ public class GunTests
         Simulation still = Sim();
         firing.AddPlayer(new Vector3(0, 0, 2000));
         still.AddPlayer(new Vector3(0, 0, 2000));
+        TakeShotgun(firing);
+        TakeShotgun(still);
 
         firing.Tick([Fire(pitch: 90)]);
         still.Tick([new MoveCommand(0, 90, 0, 0)]);

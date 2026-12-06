@@ -109,9 +109,10 @@ public sealed partial class Simulation
 
         Gun? held = s.Gun >= 0 ? Arsenal.Guns[s.Gun] : null;
         bool trigger = cmd.Attack && !s.HoldFire && !raising && held is not null;
-        if (held is { Spins: true })
+        if (held is { Whirs: true })
         {
             // A spinning gun spins up while the trigger is held with ammo to fire, and down otherwise.
+            // A gun that only whirs makes the same sounds, but its rate never changes.
             bool spinning = trigger && HasAmmo(s, held);
             if (spinning != s.Spinning && (spinning ? held.SpinUpSound : held.SpinDownSound) is { } sound)
             {
@@ -225,7 +226,7 @@ public sealed partial class Simulation
                 FireInstant(shooter, s, gun, cmd);
                 break;
 
-            case GunBehaviour.Rocket:
+            case GunBehaviour.Bolt or GunBehaviour.Rocket or GunBehaviour.Grenade:
                 Launch(shooter, s, gun, cmd);
                 break;
 

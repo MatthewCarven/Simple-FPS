@@ -1116,3 +1116,65 @@ Checked:
 
 Not checked: nobody has seen a rocket, its smoke, a blast, its light or a scorch, or heard the rocket's sounds, not
 even in a picture. A blast jump has only been run in the tests and a probe, never felt.
+
+## 2026-12-07: milestone 5b, step 2: the sidearm, pulse gun and grenade launcher
+
+Matthew tried step 1 on `rene09` first (a window from this worktree) and said it was good, so step 2 went ahead.
+
+How it works:
+- **Bolts** (the sidearm and the pulse gun) fly as rockets do, straight from the eye at their gun's `speed` with no
+  fall, stopping at walls, doors, lifts, trains and bodies, but don't blast: whoever a bolt strikes takes the gun's
+  `damage` and `push`, and a bolt that strikes the world plays its gun's `wallSounds` there. The sidearm (slot 1)
+  never runs out and is now the gun in your hand at spawn, being the lowest slot; you still spawn carrying every
+  built gun until 5c. The pulse gun fires at a steady rate from the first shot and whirs as the trigger goes down
+  and up: a gun with `spinUpSound` and `spinDownSound` but no `spinFrom` makes the chaingun's sounds without
+  changing its rate (`Gun.Whirs`).
+- **Grenades** (`Simulation.Tumble`, in `Simulation.Rounds.cs`): a box 3 units each way from its middle, leaving the
+  eye at `speed` along the aim plus `lob` straight up, falling at the world's gravity. Off a wall or floor it comes
+  back at `bounce` (0.5) of its speed into the surface and keeps 0.8 of its speed along it; coming back off a floor
+  slower than 40 it stops bouncing and rolls, slowing by 600 a second each second, to rest. It goes off when its
+  `fuse` (2.5 seconds) runs out, scorching the floor if it lies on one, or at once on touching anyone living but its
+  shooter, who takes the gun's `damage` and `push` while the blast takes everyone else. It passes through its
+  shooter and the dead, and into the sky it's gone. Something moving into it (a lift rising under it) lifts it
+  clear by up to 16 units, so it rides lifts; with no room above (a train running into it), it's crushed and goes
+  off. Bounces louder than 60 play its `wallSounds`.
+- **New numbers on `Gun`**, panel rows for grenades only: `lob`, `fuse` (never below 0.1 from the panel) and
+  `bounce` (0 to 1). A ready grenade gun with no fuse, or a bounce out of 0 to 1, is refused.
+- **What they look like** (`RoundEffects.cs`, my look, not asked): a bolt is a short glowing streak in its light's
+  colour, pale cyan for the sidearm and violet for the pulse gun, sparking briefly with a little light where it
+  stops. A grenade is a small dark ball with a dim orange light, trailing faint smoke while it flies fast; its
+  blast is the rocket's.
+
+Starting numbers, mine, for Matthew to tune (damage, rate and kick are the 5a placeholders):
+- Sidearm: bolt speed 900, damage 15, push 30, 2 a second, kick 30. Sounds `weapons/blastf1a` to fire,
+  `weapons/lashit` where a bolt strikes.
+- Pulse gun: bolt speed 1300, damage 15, push 20, 10 a second, a cell a shot, kick 15. Sounds `weapons/hyprbf1a`
+  to fire, `weapons/hyprbu1a` and `weapons/hyprbd1a` as the trigger goes down and up, `weapons/lashit` where a bolt
+  strikes.
+- Grenade launcher: speed 600, lob 200, fuse 2.5, bounce 0.5; touching someone 120 with a push of 300; a blast of
+  100 at the centre reaching 160 with a push of 600; 1 a second, kick 60. Sounds `weapons/grenlf1a` to fire,
+  `weapons/grenlb1b` as it bounces, `weapons/grenlx1a` where it goes off.
+
+Ten 5a tests took for granted that you spawn holding the shotgun; they now pick it first.
+
+Checked:
+- 14 new tests, in `RoundTests.BoltsAndGrenades.cs`: the sidearm in your hand at spawn, firing for ten seconds
+  without ever clicking empty; a bolt flying straight at its own speed with no fall to a wall, with its sound; a
+  bolt hitting someone for its damage and push, with no blast; the pulse gun's faster bolts at a steady rate from
+  the first shot, a cell each, whirring up then down; a grenade lobbing up then falling at its own speed while the
+  shooter runs; bouncing off the floor at its bounce share, with its sound, then rolling to rest; going off when the
+  fuse runs out, scorching the floor; going off at once on touching someone, who takes its hit and not its blast;
+  dropped at your feet, passing through you and throwing you up at half hurt; passing through the dead; into the
+  sky; riding a lift down and back up; crushed by a train; and the panel's grenade rows. The same-commands test now
+  runs the pulse gun and grenade launcher too, and two more bad files are refused: 18 more cases in all. With
+  grenades made to hit the
+  dead, or crushed instead of lifted, their tests fail.
+- 550 tests pass, and neither build has warnings.
+- Headless smoke tests end exactly where master does on all four maps (`ringbase` speed 209 at <140.03125,
+  693.5033, -65.69096>, `redpen` 103 at <1564.2627, -2463.7998, -375.96875>, `q2pduel1` 209 at <-249.76724,
+  -487.52664, 480.86456>, `rene09` 103 at <533.61646, 827.96875, -240.30211>). On each, the sidearm's and pulse
+  gun's bolts fly to a wall and spark, and the grenade goes off at 150 ticks with one blast and one scorch (on
+  `rene09` it bounced back off a wall and rolled to rest 28 units from where it was fired).
+
+Not checked: nobody has seen a bolt, its spark, a grenade or its smoke, or heard the new sounds, not even in a
+picture; nobody has felt the pulse gun's rate or the grenades' bounce by hand.

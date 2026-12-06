@@ -21,7 +21,14 @@
 // blasts hurt and shove them by the panel's shares). "flySound" loops from a round in flight and
 // "blastSounds" play where it goes off. "roundLight" is the small light a round carries and
 // "blastLight" a blast's brief flash, both casting no shadow: "colour" is red, green and blue from 0
-// to 1, "reach" in map units (600 at most), "seconds" how long a flash lasts.
+// to 1, "reach" in map units (600 at most), "seconds" how long a flash lasts. A round that doesn't
+// blast makes its "wallSounds" where it strikes the world, and a gun that doesn't spin can still whir
+// with "spinUpSound" and "spinDownSound" as the trigger goes down and up.
+//
+// Grenades fall as players do, bounce, and go off after "fuse" seconds, or at once on touching anyone
+// living but their shooter, whom they pass through. "lob" is speed added straight up as one leaves, so
+// a level shot arcs; "bounce" is the share of its speed into a wall or floor it keeps coming back off
+// it; "wallSounds" play as it bounces.
 {
   "ammo": [
     { "id": "shells",   "name": "shells",   "spot": "ammo_shells",   "max": 100, "start": 100, "pickup": 10 },
@@ -34,8 +41,10 @@
   "guns": [
     {
       "id": "sidearm", "name": "Sidearm", "slot": 1, "spot": null, "ammo": null,
-      "behaviour": "bolt", "ready": false,
-      "damage": 15, "shotsPerSecond": 2, "kick": 30, "push": 30
+      "behaviour": "bolt", "ready": true,
+      "sounds": ["weapons/blastf1a.wav"], "wallSounds": ["weapons/lashit.wav"],
+      "roundLight": { "colour": [0.45, 0.8, 1.0], "reach": 150 },
+      "speed": 900, "damage": 15, "shotsPerSecond": 2, "kick": 30, "push": 30
     },
     {
       "id": "shotgun", "name": "Shotgun", "slot": 2, "spot": "weapon_shotgun", "ammo": "shells", "pickupAmmo": 10,
@@ -67,8 +76,13 @@
     },
     {
       "id": "grenadelauncher", "name": "Grenade launcher", "slot": 6, "spot": "weapon_grenadelauncher", "ammo": "grenades", "pickupAmmo": 10,
-      "behaviour": "grenade", "ready": false,
-      "damage": 120, "shotsPerSecond": 1, "kick": 60, "push": 0
+      "behaviour": "grenade", "ready": true,
+      "sounds": ["weapons/grenlf1a.wav"], "wallSounds": ["weapons/grenlb1b.wav"], "blastSounds": ["weapons/grenlx1a.wav"],
+      "roundLight": { "colour": [1.0, 0.4, 0.15], "reach": 80 },
+      "blastLight": { "colour": [1.0, 0.6, 0.25], "reach": 480, "seconds": 0.45 },
+      "speed": 600, "lob": 200, "fuse": 2.5, "bounce": 0.5,
+      "damage": 120, "push": 300, "blastDamage": 100, "blastRadius": 160, "blastPush": 600,
+      "shotsPerSecond": 1, "kick": 60
     },
     {
       "id": "rocketlauncher", "name": "Rocket launcher", "slot": 7, "spot": "weapon_rocketlauncher", "ammo": "rockets", "pickupAmmo": 10,
@@ -81,8 +95,11 @@
     },
     {
       "id": "pulsegun", "name": "Pulse gun", "slot": 8, "spot": "weapon_hyperblaster", "ammo": "cells", "pickupAmmo": 50,
-      "behaviour": "bolt", "ready": false,
-      "damage": 15, "shotsPerSecond": 10, "kick": 15, "push": 20
+      "behaviour": "bolt", "ready": true,
+      "sounds": ["weapons/hyprbf1a.wav"], "wallSounds": ["weapons/lashit.wav"],
+      "spinUpSound": "weapons/hyprbu1a.wav", "spinDownSound": "weapons/hyprbd1a.wav",
+      "roundLight": { "colour": [0.75, 0.45, 1.0], "reach": 120 },
+      "speed": 1300, "damage": 15, "shotsPerSecond": 10, "kick": 15, "push": 20
     },
     {
       "id": "sluggun", "name": "Slug gun", "slot": 9, "spot": "weapon_railgun", "ammo": "slugs", "pickupAmmo": 10,

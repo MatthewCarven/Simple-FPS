@@ -9,9 +9,11 @@ namespace SimpleFps.Core.Movement;
 
 /// <summary>
 /// Flying rounds and blasts (5b). A gun that fires rounds launches one from the shooter's eye along
-/// their aim; every tick, after the players move, each round flies on and stops at the first wall,
-/// door, lift or body in its way. A round that blasts hurts and shoves everyone in reach, less
-/// with distance, the shooter included, as long as nothing solid stands between.
+/// their aim; every tick, after the players move, each round flies on. Bolts and rockets fly
+/// straight and stop at the first wall, door, lift or body in their way. Grenades fall, bounce off
+/// the world and go off when their fuse runs out, or at once against anyone living but their
+/// shooter. A round that blasts hurts and shoves everyone in reach, less with distance, the shooter
+/// included, as long as nothing solid stands between.
 /// </summary>
 public sealed partial class Simulation
 {
@@ -26,6 +28,33 @@ public sealed partial class Simulation
 
     private const float TickSeconds = 1f / GameInfo.TickRate;
 
+    /// <summary>A grenade is a box this far each way from its middle, which the game draws as a ball this size.</summary>
+    public const float GrenadeRadius = 3f;
+
+    /// <summary>A grenade coming back off a floor slower than this stops bouncing and rolls.</summary>
+    private const float LandingSpeed = 40f;
+
+    /// <summary>A grenade striking the world faster than this makes its bounce sound.</summary>
+    private const float BounceSoundSpeed = 60f;
+
+    /// <summary>The share of its speed along a wall or floor a grenade keeps each time it bounces.</summary>
+    private const float BounceRoll = 0.8f;
+
+    /// <summary>How fast a rolling grenade slows, in units a second, each second.</summary>
+    private const float RollSlowing = 600f;
+
+    /// <summary>A surface facing up at least this much is a floor a grenade can roll on and rest.</summary>
+    private const float FloorFacing = 0.7f;
+
+    /// <summary>A grenade something has moved into, such as a lift rising under it, is lifted clear by up to this much, or it goes off.</summary>
+    private const float FreeingLift = 16f;
+
+    /// <summary>A grenade going off this near a floor below it scorches the floor.</summary>
+    private const float ScorchReach = GrenadeRadius + 4f;
+
+    /// <summary>The most times a grenade can strike something in one tick.</summary>
+    private const int MostBumps = 4;
+
     private readonly List<Round> _rounds = [];
     private readonly List<Impact> _impacts = [];
     private readonly Dictionary<string, Stack<int>> _spareLoops = new(StringComparer.Ordinal);
@@ -37,7 +66,10 @@ public sealed partial class Simulation
     /// <summary>Where rounds stopped since the last tick began, and whether each went off.</summary>
     public IReadOnlyList<Impact> Impacts => _impacts;
 
-    /// <summary>A round from the shooter's eye along their aim, at its gun's own speed. It flies its first tick's way in this same tick.</summary>
+    /// <summary>
+    /// A round from the shooter's eye along their aim, at its gun's own speed, a grenade's with its
+    /// lob added straight up. It flies its first tick's way in this same tick.
+    /// </summary>
     private void Launch(int shooter, in PlayerState s, Gun gun, in MoveCommand cmd)
     {
         Vector3 eye = s.Position + (Vector3.UnitZ * s.EyeHeight);
@@ -48,7 +80,7 @@ public sealed partial class Simulation
             Shooter = shooter,
             Position = eye,
             From = eye,
-            Velocity = cmd.Look * gun.Speed,
+            Velocity = (cmd.Look * gun.Speed) + (gun.Falls ? Vector3.UnitZ * gun.Lob : Vector3.Zero),
             Loop = gun.FlySound is { } fly ? TakeLoop(fly, eye) : -1,
         });
     }
@@ -60,13 +92,14 @@ public sealed partial class Simulation
         for (int i = 0; i < _rounds.Count; i++)
         {
             Round round = _rounds[i];
-            if (Fly(ref round))
+            Gun gun = Arsenal.Guns[round.Gun];
+            if (gun.Falls ? Tumble(ref round, gun) : Fly(ref round, gun))
             {
                 _rounds[kept++] = round;
             }
             else if (round.Loop >= 0)
             {
-                GiveBackLoop(Arsenal.Guns[round.Gun].FlySound!, round.Loop);
+                GiveBackLoop(gun.FlySound!, round.Loop);
             }
         }
 
@@ -74,13 +107,12 @@ public sealed partial class Simulation
     }
 
     /// <summary>
-    /// One tick of a round's flight. It stops at the nearest of the world, its moving things and
-    /// every body but its shooter's (the dead too, as instant hits do). Into the sky, it's simply
+    /// One tick of a straight round's flight. It stops at the nearest of the world, its moving things
+    /// and every body but its shooter's (the dead too, as instant hits do). Into the sky, it's simply
     /// gone. Returns whether it flies on.
     /// </summary>
-    private bool Fly(ref Round round)
+    private bool Fly(ref Round round, Gun gun)
     {
-        Gun gun = Arsenal.Guns[round.Gun];
         round.Ticks++;
         Vector3 from = round.Position;
         Vector3 step = round.Velocity * TickSeconds;
@@ -90,7 +122,7 @@ public sealed partial class Simulation
             Vector3 line = step / length;
             TraceResult wall = _shotWorld.TraceLine(from, from + step, ShotSolid);
             float reach = wall.Fraction * length;
-            int target = NearestBody(round.Shooter, from, line, ref reach, out Vector3 face);
+            int target = NearestBody(round.Shooter, from, line, ref reach, Vector3.Zero, livingOnly: false, out Vector3 face);
             if (target >= 0)
             {
                 Stop(round, gun, from + (line * reach), face, target, hitWall: false, default, 0);
@@ -118,15 +150,136 @@ public sealed partial class Simulation
         return round.Ticks < RoundLifeTicks;
     }
 
-    /// <summary>The nearest body a line meets within reach, other than the shooter's, or -1. Shortens the reach to it.</summary>
-    private int NearestBody(int shooter, Vector3 from, Vector3 line, ref float reach, out Vector3 face)
+    /// <summary>
+    /// One tick of a grenade's flight. It falls, bounces off the world and its moving things, rolls
+    /// to rest on a floor, and goes off when its fuse runs out, or at once on touching anyone living
+    /// but its shooter (Matthew, 2026-12-07). It passes through its shooter, so you can drop one at
+    /// your feet, and through the dead. Into the sky, it's gone. Returns whether it flies on.
+    /// </summary>
+    private bool Tumble(ref Round round, Gun gun)
+    {
+        round.Ticks++;
+        var half = new Vector3(GrenadeRadius);
+        Vector3 at = round.Position;
+        Vector3 velocity = round.Velocity - (Vector3.UnitZ * (Settings.Gravity * TickSeconds));
+        float left = TickSeconds;
+        bool rolled = false;
+        for (int bump = 0; bump < MostBumps && left > 0f; bump++)
+        {
+            Vector3 step = velocity * left;
+            float length = step.Length();
+            if (length < 1e-4f)
+            {
+                break;
+            }
+
+            TraceResult hit = _shotWorld.Trace(at, at + step, -half, half, ShotSolid);
+            if (hit.StartSolid)
+            {
+                // Something has moved into it. Lifted clear, it rides a lift up; with no room, it's crushed and goes off.
+                TraceResult freed = _shotWorld.Trace(at + (Vector3.UnitZ * FreeingLift), at, -half, half, ShotSolid);
+                if (freed.StartSolid)
+                {
+                    round.Velocity = velocity;
+                    Stop(round, gun, at, Vector3.Zero, -1, hitWall: false, default, 0);
+                    return false;
+                }
+
+                at = freed.End;
+                velocity.Z = MathF.Max(velocity.Z, 0f);
+                continue;
+            }
+
+            Vector3 line = step / length;
+            float reach = hit.Fraction * length;
+            int target = NearestBody(round.Shooter, at, line, ref reach, half, livingOnly: true, out Vector3 face);
+            if (target >= 0)
+            {
+                round.Velocity = velocity;
+                Stop(round, gun, at + (line * reach), face, target, hitWall: false, default, 0);
+                return false;
+            }
+
+            at = hit.End;
+            if (!hit.Hit)
+            {
+                break;
+            }
+
+            if ((hit.Surface & SurfaceFlags.Sky) != 0)
+            {
+                return false;
+            }
+
+            left *= 1f - hit.Fraction;
+            float into = Vector3.Dot(velocity, hit.Normal);
+            if (into >= 0f)
+            {
+                continue;
+            }
+
+            if (-into > BounceSoundSpeed && gun.WallSounds.Count > 0)
+            {
+                Sounds.Play(new SoundEvent(PickSound(gun.WallSounds), at, Volume: WallSoundVolume, Emitter: Vitals.Emitter(round.Shooter, SoundChannel.Impact)));
+            }
+
+            Vector3 across = velocity - (hit.Normal * into);
+            float back = -into * gun.Bounce;
+            if (hit.Normal.Z >= FloorFacing && back < LandingSpeed)
+            {
+                // Too slow to bounce off a floor: it rolls, slowing, and comes to rest.
+                back = 0f;
+                if (!rolled)
+                {
+                    rolled = true;
+                    float speed = across.Length();
+                    float slowing = RollSlowing * TickSeconds;
+                    across = speed > slowing ? across * (1f - (slowing / speed)) : Vector3.Zero;
+                }
+            }
+            else
+            {
+                across *= BounceRoll;
+            }
+
+            velocity = across + (hit.Normal * back);
+        }
+
+        round.Position = at;
+        round.Velocity = velocity;
+        if (round.Loop >= 0)
+        {
+            Sounds.MoveLoop(round.Loop, at);
+        }
+
+        if (round.Ticks < FuseTicks(gun))
+        {
+            return true;
+        }
+
+        // The fuse has run out: it goes off where it lies, scorching the floor under it.
+        TraceResult under = _shotWorld.TraceLine(at, at - (Vector3.UnitZ * ScorchReach), ShotSolid);
+        bool onFloor = under.Hit && (under.Surface & SurfaceFlags.Sky) == 0;
+        Stop(round, gun, at, onFloor ? under.Normal : Vector3.Zero, -1, hitWall: onFloor, onFloor ? under.Surface : default, onFloor ? under.Model : 0);
+        return false;
+    }
+
+    /// <summary>Ticks from firing a grenade until it goes off, counting the tick it was fired in.</summary>
+    private static int FuseTicks(Gun gun) => Math.Max(1, (int)MathF.Round(gun.Fuse * GameInfo.TickRate));
+
+    /// <summary>
+    /// The nearest body a line meets within reach, other than the shooter's, or -1, with each body
+    /// grown by <paramref name="grow"/> each way for a round with a size. Shortens the reach to it.
+    /// </summary>
+    private int NearestBody(int shooter, Vector3 from, Vector3 line, ref float reach, Vector3 grow, bool livingOnly, out Vector3 face)
     {
         int nearest = -1;
         face = default;
         for (int j = 0; j < _players.Count; j++)
         {
             PlayerState other = _players[j];
-            if (j != shooter && LineBox.Meets(from, line, reach, other.Position + other.Mins, other.Position + other.Maxs, out float distance, out Vector3 normal))
+            if (j != shooter && !(livingOnly && other.Dead)
+                && LineBox.Meets(from, line, reach, other.Position + other.Mins - grow, other.Position + other.Maxs + grow, out float distance, out Vector3 normal))
             {
                 reach = distance;
                 nearest = j;
@@ -139,7 +292,8 @@ public sealed partial class Simulation
 
     /// <summary>
     /// A round stops: whoever it struck takes its hit, and a round that blasts goes off, sparing the
-    /// one it struck, who has had the worst of it already.
+    /// one it struck, who has had the worst of it already. One that doesn't blast and strikes the
+    /// world makes its wall sound there.
     /// </summary>
     private void Stop(in Round round, Gun gun, Vector3 at, Vector3 normal, int target, bool hitWall, SurfaceFlags surface, int model)
     {
@@ -156,6 +310,10 @@ public sealed partial class Simulation
             {
                 Sounds.Play(new SoundEvent(PickSound(gun.BlastSounds), at));
             }
+        }
+        else if (hitWall && gun.WallSounds.Count > 0)
+        {
+            Sounds.Play(new SoundEvent(PickSound(gun.WallSounds), at, Volume: WallSoundVolume, Emitter: Vitals.Emitter(round.Shooter, SoundChannel.Impact)));
         }
 
         _impacts.Add(new Impact(round.Id, round.Shooter, gun.Index, at, normal, target, hitWall, surface, model, gun.Blasts));

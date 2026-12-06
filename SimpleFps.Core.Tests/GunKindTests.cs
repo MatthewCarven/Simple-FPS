@@ -70,7 +70,7 @@ public class GunKindTests
     // The five 5a guns.
 
     [Fact]
-    public void AllFiveInstantHitGunsAreReadyAndYouSpawnWithThemAll()
+    public void AllFiveInstantHitGunsAreReadyAndYouSpawnWithThemAllAndTheSidearmInHand()
     {
         var sim = new Simulation(new TestWorld().Floor(), new MoveSettings());
         sim.AddPlayer(Floor(0));
@@ -83,7 +83,8 @@ public class GunKindTests
             Assert.True(sim.Players[0].Holds(gun.Index), id);
         }
 
-        Assert.Equal("shotgun", sim.Arsenal.Guns[sim.Players[0].Gun].Id);
+        // The sidearm, being slot 1, is the gun in your hand at spawn since 5b.
+        Assert.Equal("sidearm", sim.Arsenal.Guns[sim.Players[0].Gun].Id);
     }
 
     [Fact]
@@ -236,6 +237,7 @@ public class GunKindTests
         (Simulation sim, MapObjects map) = Movers("""{ "classname" "func_door" "model" "*1" "angle" "90" "targetname" "d" }""", B(200, -64, 0, 216, 64, 128));
         sim.AddPlayer(Floor(0));
         sim.AddPlayer(Floor(400));
+        Run(sim, Simulation.RaiseTicks + 2, Still with { Pick = sim.Arsenal.Find("shotgun")!.Slot });
         Run(sim, 30);
 
         sim.Tick([Fire()]);

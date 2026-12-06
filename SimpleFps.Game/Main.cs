@@ -668,7 +668,8 @@ public partial class Main : Node
 
     /// <summary>
     /// Flies the round just fired until it stops, drawing each tick, so a flying gun's round, light
-    /// and blast run without a window. It should stop at the map's walls, as every pellet does.
+    /// and blast run without a window. A bolt or rocket should stop at the map's walls, as every
+    /// pellet does, and a grenade go off wherever its fuse runs out.
     /// </summary>
     private bool CheckRound(Simulation sim, Gun gun, string held, ulong firstTick)
     {
@@ -693,11 +694,12 @@ public partial class Main : Node
 
         Impact? stop = sim.Impacts.Count > 0 ? sim.Impacts[0] : null;
         int blasts = effects.BlastCount;
+        int sparks = effects.SparkCount;
         int scorches = effects.ScorchCount;
         effects.QueueFree();
         string where = stop is { } i ? $"stopped at {(i.HitWall ? "a wall" : i.Target >= 0 ? "a body" : "nothing")} {SysVector3.Distance(i.Point, sim.Players[0].Position):F0} units away" : "never stopped";
-        GD.Print($"guns: {held} fired a round that flew {ticks} ticks and {where}, first tick took {firstTick / 1000.0:F2} ms, {drawn} drawn, {blasts} blasts and {scorches} scorches drawn, {sounds} sounds");
-        return stop is { HitWall: true } && (!gun.Blasts || blasts == 1);
+        GD.Print($"guns: {held} fired a round that flew {ticks} ticks and {where}, first tick took {firstTick / 1000.0:F2} ms, {drawn} drawn, {blasts} blasts, {sparks} sparks and {scorches} scorches drawn, {sounds} sounds");
+        return stop is { } s && (s.HitWall || gun.Falls) && (gun.Blasts ? blasts == 1 : sparks == 1);
     }
 
     /// <summary>Listens from the spawn, and plays one sound through the simulation's events, which needs no window or speakers.</summary>

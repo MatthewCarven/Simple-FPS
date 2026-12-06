@@ -105,13 +105,17 @@ public sealed class Gun
     /// <summary>Sounds a shot makes, as files under the sound folder. With more than one, each shot picks one by the simulation's dice.</summary>
     public IReadOnlyList<string> Sounds { get; init; } = [];
 
-    /// <summary>Sounds of an instant hit striking the world, one a shot, wherever its first pellet or bullet struck.</summary>
+    /// <summary>
+    /// Sounds of a shot striking the world: an instant hit's, one a shot, wherever its first pellet
+    /// or bullet struck; a round's that doesn't blast, where it stops; a grenade's, each time it
+    /// bounces hard enough to hear.
+    /// </summary>
     public IReadOnlyList<string> WallSounds { get; init; } = [];
 
-    /// <summary>For a spinning gun: the sound as the trigger starts it spinning up.</summary>
+    /// <summary>For a spinning gun, or one that whirs: the sound as the trigger goes down.</summary>
     public string? SpinUpSound { get; init; }
 
-    /// <summary>For a spinning gun: the sound as it's let go and spins down.</summary>
+    /// <summary>For a spinning gun, or one that whirs: the sound as it's let go.</summary>
     public string? SpinDownSound { get; init; }
 
     /// <summary>Health each pellet, bullet or round takes away.</summary>
@@ -142,6 +146,9 @@ public sealed class Gun
     public float SpinDownSeconds { get; set; }
 
     public bool Spins => SpinFrom > 0f;
+
+    /// <summary>Whether it makes a sound as the trigger goes down and another as it's let go: every spinning gun, and any with those sounds.</summary>
+    public bool Whirs => Spins || SpinUpSound is not null || SpinDownSound is not null;
 
     /// <summary>Speed each shot pushes the shooter back along their aim, up to the recoil top speed.</summary>
     public float Kick { get; set; }
@@ -174,6 +181,18 @@ public sealed class Gun
 
     /// <summary>Whether it fires rounds that fly, rather than hitting at once.</summary>
     public bool Flies => Behaviour != GunBehaviour.Instant;
+
+    /// <summary>Whether its rounds fall and bounce, as grenades do, rather than flying straight.</summary>
+    public bool Falls => Behaviour == GunBehaviour.Grenade;
+
+    /// <summary>For a grenade: speed added straight up as it leaves, on top of <see cref="Speed"/> along the aim, so a level shot lobs.</summary>
+    public float Lob { get; set; }
+
+    /// <summary>For a grenade: seconds from firing until it goes off, unless it touches someone first (Matthew, 2026-12-07).</summary>
+    public float Fuse { get; set; }
+
+    /// <summary>For a grenade: the share of its speed into a wall or floor it keeps coming back off it, 0 to 1.</summary>
+    public float Bounce { get; set; }
 
     /// <summary>A sound that loops from each round while it flies.</summary>
     public string? FlySound { get; init; }
@@ -377,6 +396,11 @@ public sealed class Arsenal
                 throw new InvalidDataException($"{gun.Id} fires rounds that fly, so it needs a speed.");
             }
 
+            if (gun.Ready && gun.Falls && (gun.Fuse <= 0f || gun.Bounce is < 0f or > 1f))
+            {
+                throw new InvalidDataException($"{gun.Id} fires grenades, so it needs a fuse and a bounce from 0 to 1.");
+            }
+
             foreach (GunLight light in new[] { gun.RoundLight, gun.BlastLight }.OfType<GunLight>())
             {
                 if (light.Colour.Count != 3 || light.Colour.Any(c => c is < 0f or > 1f) || light.Reach is <= 0f or > GunLight.MostReach || light.Seconds < 0f)
@@ -501,6 +525,12 @@ public sealed record GunTunable(
             g => (MinBlastRadius, Roomy(g.BlastRadius, 100), 5)),
         new("blastPush", "Blast push at the centre", g => g.BlastPush, (g, v) => g.BlastPush = MathF.Max(v, 0), g => g.Blasts,
             g => (0, Roomy(g.BlastPush, 100), 10)),
+        new("lob", "Lob (speed added upward)", g => g.Lob, (g, v) => g.Lob = MathF.Max(v, 0), g => g.Falls,
+            g => (0, Roomy(g.Lob, 100), 10)),
+        new("fuse", "Seconds until it goes off", g => g.Fuse, (g, v) => g.Fuse = MathF.Max(v, MinFuse), g => g.Falls,
+            g => (MinFuse, Roomy(g.Fuse, 3), 0.1f)),
+        new("bounce", "Bounce (share of speed kept)", g => g.Bounce, (g, v) => g.Bounce = Math.Clamp(v, 0, 1), g => g.Falls,
+            g => (0, 1, 0.05f)),
     ];
 
     /// <summary>A round can't be slowed to a stop from the panel.</summary>
@@ -508,6 +538,9 @@ public sealed record GunTunable(
 
     /// <summary>A blast's reach can't be taken to nothing from the panel, which would turn it into a round that doesn't blast.</summary>
     private const float MinBlastRadius = 10f;
+
+    /// <summary>A grenade's fuse can't be taken to nothing from the panel.</summary>
+    private const float MinFuse = 0.1f;
 
     /// <summary>Three times the default, or at least <paramref name="least"/>, so there's room either way.</summary>
     private static float Roomy(float value, float least) => MathF.Max(MathF.Ceiling(value * 3f), least);

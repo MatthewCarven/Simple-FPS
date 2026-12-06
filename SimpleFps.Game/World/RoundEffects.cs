@@ -12,8 +12,10 @@ namespace SimpleFps.Game.World;
 /// <summary>
 /// What flying rounds and blasts look like (5b), drawn from the simulation's rounds and impacts
 /// after each tick and moved part way between ticks, as the camera is. Each round carries the small
-/// light its gun's data asks for, casting no shadow; a rocket trails smoke; a blast is a quick
-/// fiery ball with a bright flash and leaves a scorch on the wall. There's no gun on screen yet, so
+/// light its gun's data asks for, casting no shadow. A rocket trails smoke; a bolt is a glowing
+/// streak in its light's colour that sparks where it stops; a grenade is a small dark ball trailing
+/// faint smoke while it flies. A blast is a quick fiery ball with a bright flash and leaves a
+/// scorch on the wall or floor. There's no gun on screen yet, so
 /// a round is drawn leaving from where a gun at the hip would be and closes onto its true line,
 /// the eye's, within a tenth of a second. Display only: nothing here touches the simulation.
 /// </summary>
@@ -30,6 +32,17 @@ public partial class RoundEffects : Node3D
     private const float SmokeSize = 7f;
     private const float SmokeGrowth = 3f;
     private const float BlastSeconds = 0.4f;
+    private const float BoltLength = 12f;
+    private const float BoltRadius = 2.2f;
+    private const int GrenadeSmokeEveryTicks = 3;
+    private const float GrenadeSmokeSize = 4f;
+
+    /// <summary>A grenade slower than this, rolling or at rest, trails no smoke.</summary>
+    private const float GrenadeSmokeSpeed = 100f;
+
+    private const float SparkSeconds = 0.15f;
+    private const float SparkSize = 10f;
+    private const float SparkLightEnergy = 2f;
 
     /// <summary>A blast's ball grows to this share of its reach.</summary>
     private const float BlastBallShare = 0.45f;
@@ -49,6 +62,7 @@ public partial class RoundEffects : Node3D
     private static readonly Color RocketColour = new(1f, 0.85f, 0.6f);
     private static readonly Color SmokeColour = new(0.55f, 0.53f, 0.5f, 0.45f);
     private static readonly Color BlastCore = new(1f, 0.9f, 0.65f);
+    private static readonly Color GrenadeColour = new(0.16f, 0.18f, 0.14f);
     private static readonly Color ScorchColour = new(0.04f, 0.035f, 0.03f, 0.85f);
 
     private readonly Dictionary<int, Flying> _flying = new();
@@ -56,7 +70,10 @@ public partial class RoundEffects : Node3D
     private readonly List<Fading> _blasts = new();
     private readonly Queue<Scorch> _scorches = new();
     private Simulation _sim = null!;
+    private readonly Dictionary<int, StandardMaterial3D> _boltLooks = new();
     private CapsuleMesh _rocket = null!;
+    private CapsuleMesh _bolt = null!;
+    private StandardMaterial3D _grenadeLook = null!;
     private QuadMesh _quad = null!;
     private SphereMesh _ball = null!;
     private StandardMaterial3D _rocketLook = null!;
@@ -70,6 +87,9 @@ public partial class RoundEffects : Node3D
     /// <summary>Blasts drawn since this was built, for the smoke test and the log.</summary>
     public int BlastCount { get; private set; }
 
+    /// <summary>Sparks drawn since this was built, where rounds that don't blast stopped.</summary>
+    public int SparkCount { get; private set; }
+
     /// <summary>Scorches on the walls now.</summary>
     public int ScorchCount => _scorches.Count;
 
@@ -77,6 +97,8 @@ public partial class RoundEffects : Node3D
     {
         var effects = new RoundEffects { Name = "RoundEffects", _sim = sim };
         effects._rocket = new CapsuleMesh { Radius = 1f, Height = RocketLength / RocketRadius, RadialSegments = 8, Rings = 2 };
+        effects._bolt = new CapsuleMesh { Radius = 1f, Height = BoltLength / BoltRadius, RadialSegments = 8, Rings = 2 };
+        effects._grenadeLook = new StandardMaterial3D { AlbedoColor = GrenadeColour, Roughness = 0.6f };
         effects._quad = new QuadMesh { Size = Vector2.One };
         effects._ball = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 16, Rings = 8 };
         effects._rocketLook = Glowing(RocketColour);
@@ -113,7 +135,11 @@ public partial class RoundEffects : Node3D
             flying.Seen = _tick;
             if (gun.Behaviour == GunBehaviour.Rocket && round.Ticks % SmokeEveryTicks == 0)
             {
-                AddSmoke(flying.Before);
+                AddSmoke(flying.Before, SmokeSize);
+            }
+            else if (gun.Falls && round.Ticks % GrenadeSmokeEveryTicks == 0 && round.Velocity.LengthSquared() > GrenadeSmokeSpeed * GrenadeSmokeSpeed)
+            {
+                AddSmoke(flying.Before, GrenadeSmokeSize);
             }
         }
 
@@ -125,9 +151,14 @@ public partial class RoundEffects : Node3D
 
         foreach (Impact impact in _sim.Impacts)
         {
+            Gun gun = _sim.Arsenal.Guns[impact.Gun];
             if (impact.Blast)
             {
-                AddBlast(impact, _sim.Arsenal.Guns[impact.Gun]);
+                AddBlast(impact, gun);
+            }
+            else
+            {
+                AddSpark(impact, gun);
             }
         }
     }
@@ -142,9 +173,9 @@ public partial class RoundEffects : Node3D
             SysVector3 at = SysVector3.Lerp(flying.Before, flying.After, blend);
             float leaving = MathF.Max(0f, 1f - (flying.Age / LeaveMuzzleSeconds));
             flying.Node.Position = MapView.ToGodot(at + (flying.FromMuzzle * leaving));
-            if (flying.Body is { } body && flying.Way.LengthSquared() > 1e-6f)
+            if (flying.Body is { } body && flying.Radius > 0f && flying.Way.LengthSquared() > 1e-6f)
             {
-                body.Basis = Along(flying.Way, RocketRadius);
+                body.Basis = Along(flying.Way, flying.Radius);
             }
         }
 
@@ -160,14 +191,14 @@ public partial class RoundEffects : Node3D
             }
 
             s.Node.Transparency = t;
-            s.Node.Scale = Vector3.One * (SmokeSize * (1f + (SmokeGrowth * MathF.Sqrt(t))) / MapView.MapUnitsPerGodotUnit);
+            s.Node.Scale = Vector3.One * (s.Size * (1f + (SmokeGrowth * MathF.Sqrt(t))) / MapView.MapUnitsPerGodotUnit);
             _smoke[i] = s;
         }
 
         for (int i = _blasts.Count - 1; i >= 0; i--)
         {
             Fading b = _blasts[i] with { Age = _blasts[i].Age + dt };
-            float t = b.Age / BlastSeconds;
+            float t = b.Age / b.Seconds;
             float lit = b.Light is not null && b.LightSeconds > 0f ? 1f - (b.Age / b.LightSeconds) : 0f;
             if (t >= 1f && lit <= 0f)
             {
@@ -183,7 +214,7 @@ public partial class RoundEffects : Node3D
             if (b.Light is { } flash)
             {
                 flash.Visible = lit > 0f;
-                flash.LightEnergy = BlastLightEnergy * MathF.Max(lit, 0f) * MathF.Max(lit, 0f);
+                flash.LightEnergy = b.Energy * MathF.Max(lit, 0f) * MathF.Max(lit, 0f);
             }
 
             _blasts[i] = b;
@@ -206,10 +237,22 @@ public partial class RoundEffects : Node3D
     {
         var node = new Node3D();
         AddChild(node);
-        MeshInstance3D? body = null;
-        if (gun.Behaviour == GunBehaviour.Rocket)
+        (Mesh? mesh, Material? look, float radius) = gun.Behaviour switch
         {
-            body = new MeshInstance3D { Mesh = _rocket, MaterialOverride = _rocketLook, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            GunBehaviour.Rocket => ((Mesh?)_rocket, (Material?)_rocketLook, RocketRadius),
+            GunBehaviour.Bolt => (_bolt, BoltLook(gun), BoltRadius),
+            GunBehaviour.Grenade => (_ball, _grenadeLook, 0f),
+            _ => (null, null, 0f),
+        };
+        MeshInstance3D? body = null;
+        if (mesh is not null)
+        {
+            body = new MeshInstance3D { Mesh = mesh, MaterialOverride = look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            if (gun.Falls)
+            {
+                body.Scale = Vector3.One * (Simulation.GrenadeRadius / MapView.MapUnitsPerGodotUnit);
+            }
+
             node.AddChild(body);
         }
 
@@ -234,10 +277,10 @@ public partial class RoundEffects : Node3D
         }
 
         // The round's own line starts at the eye, a tick back from where it is now.
-        return new Flying(node, body) { Before = round.From, After = round.From, FromMuzzle = muzzle - round.From, Way = round.Velocity };
+        return new Flying(node, body) { Before = round.From, After = round.From, FromMuzzle = muzzle - round.From, Way = round.Velocity, Radius = radius };
     }
 
-    private void AddSmoke(SysVector3 at)
+    private void AddSmoke(SysVector3 at, float size)
     {
         var mesh = new MeshInstance3D
         {
@@ -245,10 +288,55 @@ public partial class RoundEffects : Node3D
             MaterialOverride = _smokeLook,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Position = MapView.ToGodot(at),
-            Scale = Vector3.One * (SmokeSize / MapView.MapUnitsPerGodotUnit),
+            Scale = Vector3.One * (size / MapView.MapUnitsPerGodotUnit),
         };
         AddChild(mesh);
-        _smoke.Add(new Fading(mesh, null, SmokeSize, 0f, 0f));
+        _smoke.Add(new Fading(mesh, null, size, 0f, SmokeSeconds, 0f, 0f));
+    }
+
+    /// <summary>A bolt's look: its light's colour, paler towards the middle, glowing.</summary>
+    private StandardMaterial3D BoltLook(Gun gun)
+    {
+        if (!_boltLooks.TryGetValue(gun.Index, out StandardMaterial3D? look))
+        {
+            Color colour = gun.RoundLight is { } light ? ToColour(light.Colour) : Colors.White;
+            look = Glowing(colour.Lerp(Colors.White, 0.35f));
+            _boltLooks[gun.Index] = look;
+        }
+
+        return look;
+    }
+
+    /// <summary>A quick small glow where a round that doesn't blast stopped, in its light's colour, with a brief light of its own.</summary>
+    private void AddSpark(in Impact impact, Gun gun)
+    {
+        SparkCount++;
+        SysVector3 at = impact.Point + (impact.Normal * 1f);
+        Color colour = gun.RoundLight is { } tint ? ToColour(tint.Colour) : Colors.White;
+        var ball = new MeshInstance3D
+        {
+            Mesh = _ball,
+            MaterialOverride = gun.Behaviour == GunBehaviour.Bolt ? BoltLook(gun) : Glowing(colour),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Position = MapView.ToGodot(at),
+        };
+        AddChild(ball);
+
+        OmniLight3D? light = null;
+        if (gun.RoundLight is { } glow)
+        {
+            light = new OmniLight3D
+            {
+                LightColor = colour,
+                OmniRange = glow.Reach / MapView.MapUnitsPerGodotUnit,
+                LightEnergy = SparkLightEnergy,
+                ShadowEnabled = false,
+                Position = MapView.ToGodot(at),
+            };
+            AddChild(light);
+        }
+
+        _blasts.Add(new Fading(ball, light, SparkSize, 0f, SparkSeconds, SparkSeconds, SparkLightEnergy));
     }
 
     /// <summary>A fiery ball growing and fading where a round went off, its flash, and a scorch on the wall.</summary>
@@ -280,7 +368,7 @@ public partial class RoundEffects : Node3D
             AddChild(light);
         }
 
-        _blasts.Add(new Fading(ball, light, gun.BlastRadius * BlastBallShare, 0f, gun.BlastLight?.Seconds ?? 0f));
+        _blasts.Add(new Fading(ball, light, gun.BlastRadius * BlastBallShare, 0f, BlastSeconds, gun.BlastLight?.Seconds ?? 0f, BlastLightEnergy));
 
         // Moving things carry no scorches, which would hang in the air once they'd moved; nor does the sky.
         if (impact.HitWall && impact.Model == 0 && (impact.Surface & SurfaceFlags.Sky) == 0)
@@ -369,12 +457,15 @@ public partial class RoundEffects : Node3D
 
         public SysVector3 Way { get; set; }
 
+        /// <summary>How wide its body is drawn along its way, or 0 for a body that doesn't turn to face its way, as a grenade's ball.</summary>
+        public float Radius { get; init; }
+
         public float Age { get; set; }
 
         public int Seen { get; set; }
     }
 
-    private readonly record struct Fading(MeshInstance3D Node, OmniLight3D? Light, float Size, float Age, float LightSeconds);
+    private readonly record struct Fading(MeshInstance3D Node, OmniLight3D? Light, float Size, float Age, float Seconds, float LightSeconds, float Energy);
 
     private sealed class Scorch(Decal decal)
     {

@@ -12,9 +12,10 @@ namespace SimpleFps.Core.Tests;
 /// <summary>
 /// Flying rounds and blasts (5b): the rocket's flight, direct hits, blasts falling off with
 /// distance and stopped by walls, your own blasts at half strength, blast jumping, rounds into the
-/// sky and against doors, and the lights rounds and blasts carry.
+/// sky and against doors, and the lights rounds and blasts carry. Bolts and grenades are in
+/// RoundTests.BoltsAndGrenades.cs.
 /// </summary>
-public class RoundTests
+public partial class RoundTests
 {
     /// <summary>A spot this high marks the floor at z = 0, as the maps' spawn spots do.</summary>
     private const float OnFloor = 24f;
@@ -416,12 +417,15 @@ public class RoundTests
         Assert.Equal(Vitals.StartHealth, sim.Players[1].Health);
     }
 
-    [Fact]
-    public void TheSameRoundsComeOutOfTheSameCommands()
+    [Theory]
+    [InlineData("rocketlauncher")]
+    [InlineData("pulsegun")]
+    [InlineData("grenadelauncher")]
+    public void TheSameRoundsComeOutOfTheSameCommands(string id)
     {
         List<string> Play()
         {
-            (Simulation sim, _) = Holding("rocketlauncher", Floor(0));
+            (Simulation sim, _) = Holding(id, Floor(0));
             sim.AddPlayer(Floor(250, 40));
             var seen = new List<string>();
             for (int i = 0; i < 200; i++)
@@ -463,6 +467,8 @@ public class RoundTests
     [InlineData("""{ "ammo": [], "guns": [ { "id": "a", "name": "A", "slot": 1, "roundLight": { "colour": [1, 1, 2], "reach": 100 } } ] }""")]
     [InlineData("""{ "ammo": [], "guns": [ { "id": "a", "name": "A", "slot": 1, "blastLight": { "colour": [1, 1, 1], "reach": 0 } } ] }""")]
     [InlineData("""{ "ammo": [], "guns": [ { "id": "a", "name": "A", "slot": 1, "blastLight": { "colour": [1, 1, 1], "reach": 900 } } ] }""")]
-    public void AFlyingGunWithNoSpeedOrABadLightIsRefused(string json) =>
+    [InlineData("""{ "ammo": [], "guns": [ { "id": "a", "name": "A", "slot": 1, "behaviour": "grenade", "ready": true, "speed": 600, "bounce": 0.5 } ] }""")]
+    [InlineData("""{ "ammo": [], "guns": [ { "id": "a", "name": "A", "slot": 1, "behaviour": "grenade", "ready": true, "speed": 600, "fuse": 2, "bounce": 1.5 } ] }""")]
+    public void AFlyingGunWithNoSpeedABadLightOrABadFuseIsRefused(string json) =>
         Assert.Throws<InvalidDataException>(() => Arsenal.Parse(json));
 }

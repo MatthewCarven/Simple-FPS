@@ -1,6 +1,7 @@
 using System.Numerics;
 using SimpleFps.Core.Collision;
 using SimpleFps.Core.Movement;
+using SimpleFps.Core.Weapons;
 
 namespace SimpleFps.Core.Tests;
 
@@ -214,7 +215,14 @@ public class MovementTests
     {
         var sim = new Simulation(new TestWorld().Floor(), new MoveSettings());
         int player = sim.AddPlayer(new Vector3(0, 0, 2000));
-        float kick = sim.Arsenal.Find("shotgun")!.Kick;
+        Gun shotgun = sim.Arsenal.Find("shotgun")!;
+        float kick = shotgun.Kick;
+
+        // You spawn with the sidearm since 5b, so take the shotgun first; falling, nothing eats the kick.
+        for (int i = 0; i < Simulation.RaiseTicks + 2; i++)
+        {
+            sim.Tick([new MoveCommand(180, 0, 0, 0, Pick: shotgun.Slot)]);
+        }
 
         // Facing -X while firing the shotgun for a second and a bit: two shots thrust the player along +X.
         for (int i = 0; i < GameInfo.TickRate + 1; i++)
