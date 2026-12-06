@@ -163,7 +163,8 @@ Each is about one session, and each ends in something you can run.
    are baked here, for the bots' bodies.
 7. **Online.** Split the server off properly, add prediction, play between the laptop and the desktop.
    The server sends its movement settings on joining, and announces changes, which apply at the next round.
-8. **Destruction mode.** The big arsenal, guided weapons, gadgets, traps.
+8. **Destruction mode.** The big arsenal, guided weapons, gadgets, traps. Grenades thrown by hand come in
+   by here, since a cataclysm device Matthew wants is built on them (2026-12-07).
 9. **Ship clean.** Replace placeholders, see below.
 
 ## Biggest risks

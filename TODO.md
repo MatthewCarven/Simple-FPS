@@ -179,7 +179,8 @@ from another game's code, and its numbers are tuned by hand on the panel.
       `spawnflags`.
 - [ ] Rare spots from other games' add-ons (21 weapon kinds, each in 3 maps or fewer, plus their ammo and
       items) are listed in each map's log, not built.
-- [ ] Grenades thrown by hand are left out (my call): grenade pickups only feed the launcher.
+- [ ] Grenades thrown by hand are left out for now: grenade pickups only feed the launcher. Matthew is
+      happy for them to come later (2026-12-07, see Milestone 8).
 
 5d, map things that need damage (after 5b, for its blasts):
 - [ ] Buttons you shoot (`health` key), doors that open to a shot, and secret doors with no name. 4c lists
@@ -204,6 +205,10 @@ from another game's code, and its numbers are tuned by hand on the panel.
 - [ ] Draw the announcement's picture by running a jump with the old and new settings and drawing both
       arcs, with the old and new values under it.
 - [ ] Mark servers with changed movement in the server list: a badge and a one-line summary.
+
+## Milestone 8
+- [ ] Grenades thrown by hand (Matthew, 2026-12-07). Left out of milestone 5. Destruction mode needs them
+      for a cataclysm device he has in mind. They can come any time after milestone 5 if wanted sooner.
 
 ## Later
 - [ ] A volume setting in the options menu. Fixed at 0.7, the original's default, in `WorldSounds.cs`.
