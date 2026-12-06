@@ -162,7 +162,7 @@ from another game's code, and its numbers are tuned by hand on the panel.
       damage, kick and push. Fall damage done (step 1).
 - [ ] Matthew: tune by hand, including how fast recoil alone can take you (PLAN.md, open items).
 - [ ] Matthew: look at step 1 by hand: the stand-ins' blocks, bumping into them, the HUD, and dying (turn on
-      fall damage and drop off something tall). None of it has been seen yet, not even in a picture.
+      fall damage and drop off something tall). The block and the HUD seen on rene09; the rest not yet.
 - [ ] Steps 2 to 4 of 5a (WORKLOG, 2026-12-07): the gun data and shotgun, then the other four guns and shots
       along the map's tree, then sounds, effects and the damage numbers.
 

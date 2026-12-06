@@ -782,3 +782,6 @@ Checked:
 
 Not checked: nobody has seen the stand-ins, the HUD or the death screen yet, not even in a picture. The test gun is
 still on left mouse and hurts nobody, so the only way to die by hand is a fall with fall damage on.
+
+Matthew's first look, the same day: on `rene09` a stand-in shows as the orange block with its dark band, and
+the HUD's health, armour and crosshair show. Bumping into one, standing on one and dying are still to be looked at.
