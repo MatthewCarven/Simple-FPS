@@ -158,7 +158,8 @@ Each is about one session, and each ends in something you can run.
    shoot at until bots arrive. Also the map objects that need damage: buttons you shoot, walls that break,
    crushing, hurt zones, lava and slime. Planned 2026-12-06 and widened 2026-12-07 to four sessions: 5a
    health and the instant-hit guns, then 5b flying rounds and blasts beside 5c pickups, then 5d map damage.
-   Power-ups wait.
+   Power-ups wait. 5a built 2026-12-07 (health, dying, stand-ins, the HUD, the gun data for all ten, the five
+   instant-hit guns, their sounds and what shots look like) and tried by hand on `rene09`.
 6. **Bots.** Paths generated at bake time, then a real deathmatch. This is the first full game. MD2 models
    are baked here, for the bots' bodies.
 7. **Online.** Split the server off properly, add prediction, play between the laptop and the desktop.
@@ -194,7 +195,9 @@ Each is about one session, and each ends in something you can run.
 - Crouch-jumping was left out. It's a checkbox on the tuning panel, off by default. In this style of
   physics it shortens your body in mid-air to fit low openings, and doesn't lift your legs.
 - Hopping keeps speed but never gains it, so going faster than a run comes from blasts, recoil and jump
-  pads. How fast recoil alone can take you gets decided once it's playable.
+  pads. How fast recoil alone can take you gets decided once it's playable. Settled 2026-12-07: recoil's
+  top speed stays 700, kept after Matthew tried all five instant-hit guns by hand. Hopping backwards while
+  firing gets there in 8 seconds with the shotgun and under 4 with the machine gun or chaingun.
 - How many weapons the normal game has, compared with Destruction mode. Ten (2026-12-07): a sidearm and one
   for each of the nine weapon spots the maps place.
 - Names for the guns. TODO.md has working names. Two need names of our own, since the originals' are another

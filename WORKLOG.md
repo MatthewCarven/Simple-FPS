@@ -983,3 +983,18 @@ Checked:
 Not checked: nobody has seen the tracers, beam, puffs, marks or muzzle light, or heard any of the sounds, not even
 in a picture. Whether the marks show on every map's walls (they're decals, drawn over the map's own shader) is
 unseen. Matthew's hand tuning is next, and his numbers then become the defaults in `arsenal.json`.
+
+## 2026-12-07: milestone 5a done
+
+Matthew tried step 4 on rene09 and was delighted with it. He kept every number as it is ("the defaults were
+great"), so `arsenal.json`'s numbers stand as 5a's defaults and recoil's top speed stays 700. His `guns.json` holds
+the same numbers. He also floated an idea for after online play is stable: tuning by vote, where everyone sets
+the panel as they'd like and can see the average of the votes already made (TODO, Later).
+
+5a is on `claude/5a-guns-a65c7f`, not merged or pushed: steps 1 to 4 from `9a9fbec` to this entry. 5b plugs new
+gun behaviours in at `Simulation.Fire` (the step 2 entry says how) and gives them sounds and a `trail` in
+`arsenal.json` (the step 4 entry). 5c's pickups hand out guns through `PlayerState.GunsHeld` and ammo through
+`PlayerState.Ammo`, with each gun's and ammo kind's map spot and pickup amount already in the file.
+
+Still not checked: whether the wall marks show on maps other than rene09, the step 1 items Matthew hasn't looked
+at (bumping into stand-ins, dying from a fall), and how any of it holds up with more than one real player.

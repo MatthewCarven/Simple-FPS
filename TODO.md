@@ -175,16 +175,19 @@ from another game's code, and its numbers are tuned by hand on the panel.
 - [x] Panel settings whose starting values are my call, not asked: fall damage is off, and each gun's
       damage, kick and push. Fall damage done (step 1). Each built gun's damage, kick and push done (step 2),
       plus pellets, spread and shots a second, saved to `user://guns.json` apart from the defaults.
-- [ ] Matthew: tune by hand, including how fast recoil alone can take you (PLAN.md, open items).
+- [x] Matthew: tune by hand, including how fast recoil alone can take you (PLAN.md, open items). Done
+      2026-12-07: he tried all five guns with their sounds and effects and kept every default ("the defaults
+      were great"), with recoil's top speed at 700.
 - [ ] Matthew: look at step 1 by hand: the stand-ins' blocks, bumping into them, the HUD, and dying (turn on
       fall damage and drop off something tall). The block and the HUD seen on rene09; the rest not yet.
-- [ ] Steps 2 to 4 of 5a (WORKLOG, 2026-12-07): the gun data and shotgun, then the other four guns and shots
+- [x] Steps 2 to 4 of 5a (WORKLOG, 2026-12-07): the gun data and shotgun, then the other four guns and shots
       along the map's tree, then sounds, effects and the damage numbers. Step 2 done 2026-12-07, with the
-      damage numbers (one a shot, Matthew, and a panel switch to hide them). Step 3 done 2026-12-07.
-- [ ] Matthew: try step 2 by hand: the shotgun at a stand-in (the number, the shove, the kick), the HUD's
+      damage numbers (one a shot, Matthew, and a panel switch to hide them). Steps 3 and 4 done 2026-12-07.
+- [x] Matthew: try step 2 by hand: the shotgun at a stand-in (the number, the shove, the kick), the HUD's
       gun and ammo, changing guns, running dry (untick endless ammo and fire 100 shells), and the panel's
       Shotgun rows. Seen on rene09 2026-12-07: the shotgun kills a stand-in, the damage numbers look right
-      and the shove feels good. Not yet: changing guns, running dry, the panel's rows and the kick.
+      and the shove feels good. Changing guns and running dry came up in step 3's run, and he kept every
+      number after step 4's.
 - [x] Matthew: try step 3 by hand: the double shotgun (3), machine gun (4), chaingun (5, spinning up while
       held) and slug gun (9, through a line of stand-ins). Done 2026-12-07: all work and feel good; he didn't
       find the machine gun, most likely because the chaingun had used up the bullets they share.
@@ -194,8 +197,9 @@ from another game's code, and its numbers are tuned by hand on the panel.
       (step 4): the wheel only scrolls the panel, and the four are back at their defaults.
 - [ ] `user://guns.json` saves every number of every gun, so once saved it hides any later change to
       `arsenal.json`'s defaults. Save only what differs from the defaults, or say so on the panel.
-- [ ] Tune how much the rapid guns' kick adds to a backwards hop: the machine gun and chaingun add about 250
+- [x] Tune how much the rapid guns' kick adds to a backwards hop: the machine gun and chaingun add about 250
       a second, reaching the 700 top speed in under 4 seconds, against the shotgun's 8 (step 4, by hand).
+      Kept as it is (Matthew, 2026-12-07).
 
 5b, flying rounds and blasts (after 5a, beside 5c):
 - [ ] Sidearm, pulse gun, grenade launcher, rocket launcher and big blast.
@@ -259,6 +263,8 @@ from another game's code, and its numbers are tuned by hand on the panel.
       backpack 101, adrenaline 74, silencer 40, invulnerability 39, power shield 37, bandolier 30. Each
       map's log lists them until then.
 - [ ] A gun on screen. Left out at milestone 5 (Matthew): the only models to hand aren't ours.
+- [ ] Tuning by vote, once online play is stable (Matthew, 2026-12-07): each player sets the panel as they'd
+      like it, and everyone can see the average of the votes already made. Not before the netcode settles.
 - [ ] Unzip or read `textures/1492.zip` and `textures/alk09.zip`.
 - [ ] Decide what to do with the stray files: `.pk`, `.sfk`, `.old`, `.bad`, `.tmp`.
 - [ ] Map bakes aren't compressed: 639 MB if every map is baked, against 389 MB of `.bsp` files. Compress
