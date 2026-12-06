@@ -162,7 +162,10 @@ Each is about one session, and each ends in something you can run.
    crushing, hurt zones, lava and slime. Planned 2026-12-06 and widened 2026-12-07 to four sessions: 5a
    health and the instant-hit guns, then 5b flying rounds and blasts beside 5c pickups, then 5d map damage.
    Power-ups wait. 5a built 2026-12-07 (health, dying, stand-ins, the HUD, the gun data for all ten, the five
-   instant-hit guns, their sounds and what shots look like) and tried by hand on `rene09`.
+   instant-hit guns, their sounds and what shots look like) and tried by hand on `rene09`. 5c built
+   2026-12-07 (pickups: our own glowing shapes, coming back by kind, spawning with the sidearm, one kind of
+   armour soaking two-thirds of each hit, health over 100 draining, teams and triggered pickups) and tried by
+   hand on `q264_1`, every default kept.
 6. **Bots.** Paths generated at bake time, then a real deathmatch. This is the first full game. MD2 models
    are baked here, for the bots' bodies.
 7. **Online.** Split the server off properly, add prediction, play between the laptop and the desktop.

@@ -1135,3 +1135,14 @@ armour bigger), crosses, magenta, red and yellow boxes and the machine gun's yel
 cyan boxes. Nothing needed changing. The soft glow behind each shows in dark places and barely against bright
 walls. Not seen: the edge flash (gone before a picture is taken) and the spinning and bobbing (pictures are still).
 q2pduel1's first two spawns stand on a pickup, so you take it as you arrive.
+
+## 2026-12-07: 5c tried by hand
+
+Matthew played `q264_1` (Agony): 20 pickups taken, ammo of every kind, armour up to 127, the machine gun and the
+slug gun, with no errors in the log. "All feels great": every default is kept, so nothing moves into
+`pickups.json` or the arsenal. TODO.md and PLAN.md say 5c is built.
+
+Still not checked: armour soaking a hit in play (nothing shoots you yet; 5b's blasts or bots will), the big
+health's drain and wait seen by hand, teams and triggered pickups in a real map (only in tests and the whole
+collection's count: 16 team members and no named flag-1 pickup among the maps we test), and how 5c sits with
+5b's sidearm and four guns, which aren't on this branch. Not merged, not pushed.
