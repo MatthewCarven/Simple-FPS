@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using SimpleFps.Core.Combat;
 using SimpleFps.Core.Movement;
 using SimpleFps.Core.Objects;
 using SimpleFps.Game.World;
@@ -13,12 +14,18 @@ namespace SimpleFps.Game.Player;
 /// </summary>
 public partial class LocalPlayer : Node
 {
-    private const int PlayerIndex = 0;
+    /// <summary>The player at the keyboard is always the simulation's first; stand-ins come after.</summary>
+    public const int PlayerIndex = 0;
+
     private const float DegreesPerPixel = 0.1f;
     private const float PitchLimit = 89f;
 
     private const float StepSettleRate = 14f;
     private const float CrouchSettleRate = 14f;
+
+    /// <summary>Dead, the eye sinks to just above the floor, a little slower than a crouch.</summary>
+    private const float DeadEye = PlayerHull.Bottom + 8f;
+    private const float DeadSettleRate = 6f;
 
     private const float FlySpeed = 12f;
     private const float FlyFastMultiplier = 4f;
@@ -26,8 +33,7 @@ public partial class LocalPlayer : Node
     private readonly Camera3D _camera = new() { Near = 0.05f, Far = 400f, Fov = 90f, Current = true };
 
     private Simulation _sim = null!;
-    private SysVector3 _spawn;
-    private float _spawnYaw;
+    private SpawnSpot _start;
     private float _yaw;
     private float _pitch;
     private PlayerState _before;
@@ -48,7 +54,14 @@ public partial class LocalPlayer : Node
     /// <summary>Raised after each tick for each thing the map's objects did, for pads, messages and later sounds.</summary>
     public event Action<MapEvent>? MapEventHappened;
 
-    private PlayerState Current => _after;
+    /// <summary>Raised after each tick for each thing that happened to a player: hurts, deaths, arrivals.</summary>
+    public event Action<GameEvent>? GameEventHappened;
+
+    /// <summary>Raised after each tick, once the events have gone out, for whatever draws other players.</summary>
+    public event Action? Ticked;
+
+    /// <summary>This player as the last tick left them.</summary>
+    public PlayerState Current => _after;
 
     public string Status
     {
@@ -60,31 +73,37 @@ public partial class LocalPlayer : Node
             }
 
             PlayerState s = Current;
+            if (s.Dead)
+            {
+                return "dead";
+            }
+
             string place = s.OnLadder ? "ladder" : s.WaterLevel >= 2 ? "swimming" : s.OnGround ? "ground" : "air";
             string squeeze = s.HalfWidth < PlayerHull.FullHalfWidth ? $", squeezed {PlayerHull.FullHalfWidth - s.HalfWidth:F1}" : "";
             return $"speed {s.FlatSpeed:F0}, {place}{squeeze}";
         }
     }
 
+    /// <summary>Adds this player to the simulation, which must have no players yet, so it's the first.</summary>
     /// <param name="pitch">Degrees to start looking down, or up if negative, as in the original game.</param>
-    public void Begin(Simulation sim, SysVector3 spawn, float yaw, float pitch = 0f)
+    public void Begin(Simulation sim, SpawnSpot start, float pitch = 0f)
     {
         _sim = sim;
-        _spawn = spawn;
-        _spawnYaw = yaw;
-        _yaw = yaw;
+        _start = start;
+        _yaw = start.Yaw;
         _pitch = Mathf.Clamp(pitch, -PitchLimit, PitchLimit);
-        sim.AddPlayer(spawn);
+        sim.AddPlayer(start.Origin, start.Yaw);
         _before = _after = sim.Players[PlayerIndex];
         AddChild(_camera);
         UpdateCamera(0f);
     }
 
-    public void Respawn()
+    /// <summary>Back to the spot the map started you on, whole again.</summary>
+    public void BackToStart()
     {
-        _sim.Teleport(PlayerIndex, _spawn + (SysVector3.UnitZ * PlayerHull.SpawnLift));
+        _sim.Respawn(PlayerIndex, _start);
         _before = _after = _sim.Players[PlayerIndex];
-        _yaw = _spawnYaw;
+        _yaw = _start.Yaw;
         _pitch = 0f;
         _flying = false;
     }
@@ -104,7 +123,7 @@ public partial class LocalPlayer : Node
                 break;
 
             case InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.R }:
-                Respawn();
+                BackToStart();
                 break;
 
             case InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.V }:
@@ -124,7 +143,15 @@ public partial class LocalPlayer : Node
         _sim.Tick([ReadCommand()]);
         _after = _sim.Players[PlayerIndex];
 
-        if (_after.Teleports != _before.Teleports)
+        if (_after.Spawns != _before.Spawns)
+        {
+            // Coming back is a jump to the spot, facing its way, levelled.
+            _before = _after;
+            _yaw = _after.SpawnYaw;
+            _pitch = 0f;
+            _stepOffset = 0f;
+        }
+        else if (_after.Teleports != _before.Teleports)
         {
             GD.Print($"teleported: speed {_before.FlatSpeed:F0} going in, {_after.FlatSpeed:F0} coming out, facing {_after.TeleportYaw:F0}, at {_after.Position}");
 
@@ -154,6 +181,18 @@ public partial class LocalPlayer : Node
 
             MapEventHappened?.Invoke(e);
         }
+
+        foreach (GameEvent e in _sim.Events)
+        {
+            if (e.Player == PlayerIndex && e.Kind is GameEventKind.Died or GameEventKind.Spawned)
+            {
+                GD.Print($"{(e.Kind == GameEventKind.Died ? "died" : "came back")}: at {_after.Position}{(e.Other >= 0 ? $", by player {e.Other}" : "")}, cause {e.Cause}");
+            }
+
+            GameEventHappened?.Invoke(e);
+        }
+
+        Ticked?.Invoke();
     }
 
     public override void _Process(double delta)
@@ -167,7 +206,15 @@ public partial class LocalPlayer : Node
         }
 
         _stepOffset *= MathF.Exp(-StepSettleRate * dt);
-        _eye += (_after.EyeHeight - _eye) * (1f - MathF.Exp(-CrouchSettleRate * dt));
+        if (_after.Dead)
+        {
+            _eye += (DeadEye - _eye) * (1f - MathF.Exp(-DeadSettleRate * dt));
+        }
+        else
+        {
+            _eye += (_after.EyeHeight - _eye) * (1f - MathF.Exp(-CrouchSettleRate * dt));
+        }
+
         UpdateCamera((float)Engine.GetPhysicsInterpolationFraction());
     }
 

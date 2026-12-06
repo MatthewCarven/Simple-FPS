@@ -140,10 +140,12 @@ from another game's code, and its numbers are tuned by hand on the panel.
 | Big blast | `weapon_bfg` | cells, many a shot | A slow, huge glowing ball with a wide blast that also hurts whoever can see it go off. | 5b |
 
 5a, health and the instant-hit guns:
-- [ ] Health, damage, dying and respawning, all judged in the simulation.
-- [ ] Stand-in players (Matthew): idle players at other spawn spots, with health. Hits and blasts knock them
+- [x] Health, damage, dying and respawning, all judged in the simulation. Done 2026-12-07 (step 1): the
+      view drops and goes red, and a click or jump brings you back after a second (Matthew).
+- [x] Stand-in players (Matthew): idle players at other spawn spots, with health. Hits and blasts knock them
       about, and they die and respawn. They're ordinary players with no input, so bots can take them over at
-      milestone 6. Drawn as a plain shape until models arrive.
+      milestone 6. Drawn as a plain shape until models arrive. Done (step 1): 4 at the nearest free spots, a
+      slider to 8, back by themselves after 3 seconds, and bodies are solid to each other (Matthew).
 - [ ] Guns as data files. All ten are declared here with their six kinds of ammo, so 5b and 5c share one
       list. Built here: shotgun, double shotgun, machine gun, chaingun and slug gun.
 - [ ] Recoil pushes the shooter and hits push the target. Replaces the test gun on left mouse.
@@ -153,11 +155,16 @@ from another game's code, and its numbers are tuned by hand on the panel.
 - [ ] Long shots walk the map's tree along the line (moved from Later), and hit moving things and players.
       The current search uses a box around the whole trace, which is slow across a big map.
 - [ ] What a shot looks like: tracers, hit marks, the slug's trail, and a small light at the muzzle.
-- [ ] A plain HUD: health, armour, ammo and a crosshair.
+- [ ] A plain HUD: health, armour, ammo and a crosshair. Health, armour and the crosshair done (step 1);
+      ammo comes with the guns.
 - [ ] Sounds for firing, hits, pain and death, from `content/sound` as placeholders.
 - [ ] Panel settings whose starting values are my call, not asked: fall damage is off, and each gun's
-      damage, kick and push.
+      damage, kick and push. Fall damage done (step 1).
 - [ ] Matthew: tune by hand, including how fast recoil alone can take you (PLAN.md, open items).
+- [ ] Matthew: look at step 1 by hand: the stand-ins' blocks, bumping into them, the HUD, and dying (turn on
+      fall damage and drop off something tall). None of it has been seen yet, not even in a picture.
+- [ ] Steps 2 to 4 of 5a (WORKLOG, 2026-12-07): the gun data and shotgun, then the other four guns and shots
+      along the map's tree, then sounds, effects and the damage numbers.
 
 5b, flying rounds and blasts (after 5a, beside 5c):
 - [ ] Sidearm, pulse gun, grenade launcher, rocket launcher and big blast.

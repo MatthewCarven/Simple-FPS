@@ -1,6 +1,7 @@
 using System.Numerics;
 using SimpleFps.Core.Bsp;
 using SimpleFps.Core.Collision;
+using SimpleFps.Core.Combat;
 
 namespace SimpleFps.Core.Movement;
 
@@ -92,11 +93,45 @@ public struct PlayerState
     /// <summary>Which way the last teleporter's exit faced, in degrees.</summary>
     public float TeleportYaw;
 
+    /// <summary>Health left. At 0 or below the player is dead.</summary>
+    public int Health;
+
+    /// <summary>Armour left, shown on the HUD. Nothing gives it or soaks hits with it until pickups (5c).</summary>
+    public int Armour;
+
+    /// <summary>Ticks since dying, while dead.</summary>
+    public int DeadTicks;
+
+    /// <summary>Ticks until a pain sound can play again.</summary>
+    public int PainTicks;
+
+    /// <summary>Which way the player last looked, in degrees, as their last command had it.</summary>
+    public float Yaw;
+
+    public float Pitch;
+
+    /// <summary>
+    /// Counts arrivals at spawn spots. Whoever shows this player watches it change, to jump the
+    /// view instead of sliding it there, and to turn it to <see cref="SpawnYaw"/>.
+    /// </summary>
+    public int Spawns;
+
+    /// <summary>Which way the last spawn spot faced, in degrees.</summary>
+    public float SpawnYaw;
+
+    /// <summary>Attack and jump as the last command had them, so a press can be told from a hold.</summary>
+    public bool LastAttack;
+
+    public bool LastJump;
+
     public static PlayerState At(Vector3 position) => new()
     {
         Position = position,
         HalfWidth = PlayerHull.FullHalfWidth,
+        Health = Vitals.StartHealth,
     };
+
+    public readonly bool Dead => Health <= 0;
 
     public readonly Vector3 Mins => new(-HalfWidth, -HalfWidth, PlayerHull.Bottom);
 

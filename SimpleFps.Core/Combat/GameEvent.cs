@@ -1,0 +1,27 @@
+using System.Numerics;
+
+namespace SimpleFps.Core.Combat;
+
+public enum GameEventKind
+{
+    /// <summary>A player lost <see cref="GameEvent.Amount"/> health. <see cref="GameEvent.Other"/> did it, or -1.</summary>
+    Hurt,
+
+    /// <summary>A player died. <see cref="GameEvent.Other"/> killed them, or -1.</summary>
+    Died,
+
+    /// <summary>A player came back, or arrived for the first time.</summary>
+    Spawned,
+}
+
+/// <summary>Something that happened to a player on one tick, for the game to show or play.</summary>
+/// <param name="Player">Who it happened to.</param>
+/// <param name="Other">The other player involved, such as the attacker, or -1.</param>
+/// <param name="Point">Where, if it happened somewhere in particular, such as where a hurt struck.</param>
+public readonly record struct GameEvent(
+    GameEventKind Kind,
+    int Player,
+    int Other = -1,
+    int Amount = 0,
+    Vector3 Point = default,
+    DamageCause Cause = DamageCause.Gun);

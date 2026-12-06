@@ -19,6 +19,7 @@ public partial class TuningPanel : CanvasLayer
     private MoveSettings _settings = null!;
     private CheckBox _crouchJump = null!;
     private CheckBox _padsCatch = null!;
+    private CheckBox _fallDamage = null!;
 
     public bool IsOpen => _panel.Visible;
 
@@ -61,6 +62,10 @@ public partial class TuningPanel : CanvasLayer
         _padsCatch = new CheckBox { Text = "Push zones as in the original: catch you anywhere", ButtonPressed = settings.OriginalPushZones };
         _padsCatch.Toggled += on => _settings.OriginalPushZones = on;
         rows.AddChild(_padsCatch);
+
+        _fallDamage = new CheckBox { Text = "Fall damage", ButtonPressed = settings.FallDamage };
+        _fallDamage.Toggled += on => _settings.FallDamage = on;
+        rows.AddChild(_fallDamage);
 
         var reset = new Button { Text = "Reset all to defaults" };
         reset.Pressed += Reset;
@@ -114,5 +119,7 @@ public partial class TuningPanel : CanvasLayer
         _crouchJump.SetPressedNoSignal(_defaults.AllowCrouchJump);
         _settings.OriginalPushZones = _defaults.OriginalPushZones;
         _padsCatch.SetPressedNoSignal(_defaults.OriginalPushZones);
+        _settings.FallDamage = _defaults.FallDamage;
+        _fallDamage.SetPressedNoSignal(_defaults.FallDamage);
     }
 }

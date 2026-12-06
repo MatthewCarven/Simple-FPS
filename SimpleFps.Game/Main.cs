@@ -9,6 +9,7 @@ using SimpleFps.Core;
 using SimpleFps.Core.Bake;
 using SimpleFps.Core.Bsp;
 using SimpleFps.Core.Collision;
+using SimpleFps.Core.Combat;
 using SimpleFps.Core.Movement;
 using SimpleFps.Core.Objects;
 using SimpleFps.Core.Sounds;
@@ -44,7 +45,7 @@ public partial class Main : Node
 
     private const string Controls =
         "WASD move, Space jump (hold to hop), Ctrl crouch, left mouse test recoil\n" +
-        "Tab tuning panel, R respawn, V fly (Q/E down/up, Shift fast), Esc menu (Resume, Map list, Quit)\n" +
+        "Tab tuning panel, R back to the start, V fly (Q/E down/up, Shift fast), Esc menu (Resume, Map list, Quit)\n" +
         "T flips between high-res and original textures";
 
     private static readonly Color SkyColour = new(0.33f, 0.42f, 0.55f);
@@ -53,6 +54,7 @@ public partial class Main : Node
     private readonly MapMenu _menu = new();
     private readonly PauseMenu _pause = new();
     private readonly MapMessage _message = new();
+    private readonly Hud _hud = new();
     private readonly MoveSettings _settings = LoadSettings();
     private readonly PlayerOptions _options = LoadOptions();
     private Label _status = null!;
@@ -66,6 +68,8 @@ public partial class Main : Node
     private WorldSounds? _sounds;
     private bool _quitting;
     private LocalPlayer? _player;
+    private Simulation? _sim;
+    private int _standInsAsked;
     private BakedMap? _map;
     private SysVector3 _spawn;
     private string _mapTitle = "";
@@ -119,6 +123,9 @@ public partial class Main : Node
 
         _message.Build();
         AddChild(_message);
+
+        _hud.Build();
+        AddChild(_hud);
 
         string? mapFlag = Flag(args, "--map=");
         string? shot = Flag(args, "--shot=");
@@ -232,6 +239,15 @@ public partial class Main : Node
         {
             string textures = _textureSet == TextureSet.HighRes ? "high-res" : "original";
             _status.Text = $"{_mapTitle}, {Engine.GetFramesPerSecond()} fps, {textures} textures\n{_player?.Status}\n{Controls}";
+        }
+
+        // The panel's slider takes effect at once.
+        int standIns = (int)_settings.StandIns;
+        if (_sim is not null && standIns != _standInsAsked)
+        {
+            _standInsAsked = standIns;
+            _sim.SetStandIns(standIns);
+            GD.Print($"stand-ins: {_sim.StandInCount} of {standIns} asked for");
         }
     }
 
@@ -424,8 +440,8 @@ public partial class Main : Node
 
             var world = new BspCollision(map.Collision);
             MapObjects objects = MapObjects.Spawn(map, world);
-            var sim = new Simulation(world, _settings, objects);
-            (SysVector3 spawn, float yaw) = FindSpawn(map.Entities, spawnFlag);
+            var sim = new Simulation(world, _settings, objects) { SpawnSpots = SpawnSpot.Read(map.Entities) };
+            SpawnSpot start = FindSpawn(sim.SpawnSpots, spawnFlag);
             _player = new LocalPlayer();
             AddChild(_player);
             TeleporterPads pads = TeleporterPads.Build(objects);
@@ -435,12 +451,21 @@ public partial class Main : Node
             _player.MapEventHappened += pads.Handle;
             _player.MapEventHappened += _message.Handle;
             float pitch = float.TryParse(Flag(OS.GetCmdlineUserArgs(), "--pitch="), NumberStyles.Float, CultureInfo.InvariantCulture, out float wanted) ? wanted : 0f;
-            _player.Begin(sim, spawn, yaw, pitch);
-            _sounds = WorldSounds.Build(_content, _cacheFolder, map, sim.Sounds, objects.SoundFiles, objects.Links, i => i < sim.Players.Count ? sim.Players[i].Position : null);
+            _player.Begin(sim, start, pitch);
+            _standInsAsked = (int)_settings.StandIns;
+            sim.SetStandIns(_standInsAsked);
+            StandInView standIns = StandInView.Build(sim, LocalPlayer.PlayerIndex);
+            _view.AddChild(standIns);
+            _player.Ticked += standIns.Ticked;
+            _player.GameEventHappened += standIns.Handle;
+            LocalPlayer player = _player;
+            _hud.Follow(() => player.Current);
+            _sim = sim;
+            _sounds = WorldSounds.Build(_content, _cacheFolder, map, sim.Sounds, objects.SoundFiles.Concat(Vitals.SoundFiles), objects.Links, i => i < sim.Players.Count ? sim.Players[i].Position : null);
             AddChild(_sounds);
 
             _map = map;
-            _spawn = spawn;
+            _spawn = start.Origin;
             _lastMap = name;
             _mapTitle = map.Info.Title is { } title ? $"{name}: {title}" : name;
 
@@ -450,6 +475,7 @@ public partial class Main : Node
             GD.Print($"map {name}: {from} in {mapTaken} ms, {_view.SurfaceCount} surfaces, {textures.LoadedCount} textures {set}, {textures.Missing.Count} missing, {textures.BakedCount} baked, textures and meshes {texturesTaken} ms (bakes {textures.CacheTime.TotalMilliseconds:F0}, to Godot {textures.UploadTime.TotalMilliseconds:F0}), {taken} ms in all");
             GD.Print($"  sky {_view.Sky.Name}: {_view.SkySource ?? "pictures missing, flat colour"}{(_view.Sky.Spins ? $", spinning {_view.Sky.DegreesPerSecond} degrees a second" : "")}");
             GD.Print($"  {objects.Summary()}; {pads.WaysIn} teleporter pads and {pads.WaysOut} exits drawn, {movers.Count} brush objects placed, {objects.All.OfType<AreaPortal>().Count()} area portals");
+            GD.Print($"  {sim.SpawnSpots.Count} spawn spots, {sim.StandInCount} of {_standInsAsked} stand-ins placed");
             foreach (string problem in objects.Problems)
             {
                 GD.Print($"  map object problem: {problem}");
@@ -490,6 +516,8 @@ public partial class Main : Node
         _view = null;
         _textures = null;
         _player = null;
+        _sim = null;
+        _hud.Follow(null);
         _map = null;
         _mapTitle = "";
         _status.Text = "";
@@ -515,25 +543,18 @@ public partial class Main : Node
         return Path.Combine(root, "content");
     }
 
-    private static (SysVector3 Position, float Yaw) FindSpawn(IReadOnlyList<BspEntity> entities, string? spawnFlag)
+    /// <summary>The spawn spot <paramref name="spawnFlag"/> names by number, or the first. With none, the map's origin.</summary>
+    private static SpawnSpot FindSpawn(IReadOnlyList<SpawnSpot> spots, string? spawnFlag)
     {
-        List<BspEntity> spawns = entities.Where(e => e.ClassName == "info_player_deathmatch").ToList();
-        if (spawns.Count == 0)
+        if (spots.Count == 0)
         {
-            spawns = entities.Where(e => e.ClassName == "info_player_start").ToList();
-        }
-
-        if (spawns.Count == 0)
-        {
-            return (SysVector3.Zero, 0f);
+            return new SpawnSpot(SysVector3.Zero, 0f);
         }
 
         int index = int.TryParse(spawnFlag, NumberStyles.Integer, CultureInfo.InvariantCulture, out int wanted)
-            ? Math.Clamp(wanted, 0, spawns.Count - 1)
+            ? Math.Clamp(wanted, 0, spots.Count - 1)
             : 0;
-
-        BspEntity spawn = spawns[index];
-        return (spawn.GetVector("origin") ?? SysVector3.Zero, spawn.GetFloat("angle") ?? 0f);
+        return spots[index];
     }
 
     /// <summary>

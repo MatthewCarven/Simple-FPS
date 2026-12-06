@@ -723,3 +723,62 @@ machine gun, chaingun, slug gun). It also declares all ten guns and the six kind
 share one list. Then 5b (the five guns whose rounds fly: sidearm, pulse gun, grenade launcher, rocket launcher,
 big blast, with blasts and their lights) beside 5c (pickups). Then 5d (map things that need damage), last
 because breaking walls and barrels use 5b's blasts. The five-gun card for 5a was withdrawn and replaced.
+
+## 2026-12-07: milestone 5a, step 1: health, dying, stand-ins and the HUD
+
+5a is being built in four steps, each committed (Matthew asked for steps): 1 health, dying, stand-ins and the HUD;
+2 the gun data and the shotgun; 3 the other four instant-hit guns and long shots along the map's tree; 4 sounds,
+effects, and his hand test and tuning.
+
+Asked Matthew one round first, and he took every recommendation:
+- Dying: your view drops to the floor and the screen goes red. After a second, a click or a jump brings you back,
+  at the spawn spot furthest from everyone else alive.
+- Stand-ins: up to 4, at the free spawn spots nearest you, with a panel slider from 0 to 8. A killed one comes back
+  by itself after 3 seconds at another free spot.
+- Bodies are solid to each other, stand-ins included, as in shooters of that era.
+- Hits on a stand-in: it flashes, cries out, and the damage floats up as a number, with a panel switch to hide the
+  numbers. The flash and the cry are in; the numbers come with step 2, when something can hurt a stand-in.
+
+How it works (all in Core, inside the 60-tick simulation):
+- `PlayerState` has `Health` (100 to start), `Armour` (shown, but nothing gives or uses it until 5c), `Dead` (health
+  at 0 or below), `DeadTicks`, the last look (`Yaw`, `Pitch`), a `Spawns` count with `SpawnYaw` that the game watches
+  to jump the view, and last tick's attack and jump, so a press can be told from a hold.
+- **The damage entry point is `Simulation.Hurt(int player, in Damage damage)`** (`SimpleFps.Core/Combat/Damage.cs`
+  has `Damage` and `DamageCause`). A `Damage` says how much, which way it shoves and how hard, the cause, who did it,
+  where it struck and with which gun. The shove lands whatever the amount, and on the dead too. Less than half a
+  point hurts nothing. It's safe to call during a tick from anywhere that holds no copy of the player's state it
+  means to write back: the tick now works on the players in place, not on copies. 5b's blasts and 5d's map objects
+  should call it; for map objects, `MapObjects` will need a hook to it (it doesn't know the simulation). Armour soak
+  (5c) and your own blasts at half strength (5b) belong inside it.
+- `Simulation.Events` lists what happened to players since the tick began (hurt, died, spawned), as
+  `Objects.Events` does for the map.
+- The dead lie still, crouched, touching no triggers and solid to nobody, sliding only as they were thrown. Players
+  past the commands given to `Tick` stand idle with their own facing, which is all a stand-in is: an ordinary player
+  that bots can take over at milestone 6. Only the stand-in flag decides coming back by itself.
+- `Simulation.SpawnSpots` (read by `SpawnSpot.Read` from the map's deathmatch spots, or its starts) is where players
+  come back. `Respawn` takes a spot or picks one; R in the game now brings you back whole at your start spot.
+- Bodies are solid through `BodyCollision`, which wraps the world players move in. A body you already overlap never
+  blocks you, so two players who end up inside each other walk apart. With nobody else alive it hands back the
+  world's trace untouched, which is why movement can't change for a lone player.
+- Fall damage is a panel switch, off. Landing faster than 600 units a second (a drop of about 225) loses a point for
+  every 20 units a second over, so a 1,000-unit drop costs about 33. My numbers, not asked.
+- Sounds through `Simulation.Sounds`: pain from `player/male/pain25` to `pain100` by health left, at most every 0.7
+  seconds, so a hail of pellets is one cry; `death1` to `death4`; `fall1` or `fall2` for a landing that hurts. A
+  player's sounds follow them and use emitters of their own (below zero, one per channel), so a death cuts off a cry.
+- The game draws every other player as a plain orange block the size of their body, with a dark band across the
+  front of the head to show which way it faces, moved between ticks like the camera. Hurt, it flashes white; dead,
+  it lies flat and dark. The HUD shows health (red at 25 or less) and armour at the bottom left, room for the gun at
+  the bottom right, a small crosshair, and the red wash and "Click or jump to come back" when you die.
+
+Checked:
+- 20 new tests in `HealthTests`: hurting and shoving, half points, pain spaced out, dying, the dead ignoring commands
+  but sliding, coming back only after the wait and only on a fresh press, the furthest spot, stand-ins taking the
+  nearest free spots and coming back by themselves elsewhere, the slider's limits, solid bodies, standing on someone,
+  walking apart from an overlap, the dead being solid to nobody, a far-off body changing nothing, fall damage off and
+  on, and spawn spots read from a map.
+- Headless smoke tests end exactly where they did on master: `ringbase` speed 209 at <140.03125, 693.5033,
+  -65.69096>, `redpen` speed 103 at <1564.2627, -2463.7998, -375.96875>, `q2pduel1` speed 209 at <-249.76724,
+  -487.52664, 480.86456>, `rene09` speed 103 at <533.61646, 827.96875, -240.30211>. Each placed 4 stand-ins.
+
+Not checked: nobody has seen the stand-ins, the HUD or the death screen yet, not even in a picture. The test gun is
+still on left mouse and hurts nobody, so the only way to die by hand is a fall with fall damage on.
