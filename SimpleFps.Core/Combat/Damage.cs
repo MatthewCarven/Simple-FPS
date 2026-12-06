@@ -58,7 +58,9 @@ public static class Vitals
     /// Sounds a player makes come from emitters of their own, below zero so they never meet a map
     /// object's, one per channel: a new sound on a channel cuts off the last.
     /// </summary>
-    public static int Emitter(int player, SoundChannel channel) => -1 - (player * 4) - (int)channel;
+    public static int Emitter(int player, SoundChannel channel) => -1 - (player * SoundChannels) - (int)channel;
+
+    private const int SoundChannels = (int)SoundChannel.Impact + 1;
 
     /// <summary>The pain sounds go from a grunt at full health to a howl near death, two of each.</summary>
     public static string PainSound(int health, bool second)
@@ -86,4 +88,7 @@ public enum SoundChannel
     Gun,
     GunSpin,
     Body,
+
+    /// <summary>Where their shots strike, so a fast gun's ricochets cut each other off instead of piling up.</summary>
+    Impact,
 }

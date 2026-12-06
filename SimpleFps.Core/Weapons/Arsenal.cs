@@ -26,6 +26,19 @@ public enum GunBehaviour
     Ball,
 }
 
+/// <summary>What a shot leaves in the air, for the game to draw. Every gun leaves hit marks where it lands.</summary>
+public enum ShotTrail
+{
+    /// <summary>Nothing in the air: a shotgun's pellets show only where they land (Matthew, 2026-12-07).</summary>
+    None,
+
+    /// <summary>A short, fast streak for each bullet.</summary>
+    Tracer,
+
+    /// <summary>A straight beam from the muzzle to where the shot stopped, fading.</summary>
+    Beam,
+}
+
 /// <summary>One kind of ammo, as the arsenal file declares it.</summary>
 public sealed class AmmoKind
 {
@@ -85,6 +98,21 @@ public sealed class Gun
 
     /// <summary>An instant hit that goes on through people, hitting each just as hard (Matthew, 2026-12-07), and stops only at the world.</summary>
     public bool PassThrough { get; init; }
+
+    /// <summary>What each shot leaves in the air, drawn by the game.</summary>
+    public ShotTrail Trail { get; init; }
+
+    /// <summary>Sounds a shot makes, as files under the sound folder. With more than one, each shot picks one by the simulation's dice.</summary>
+    public IReadOnlyList<string> Sounds { get; init; } = [];
+
+    /// <summary>Sounds of an instant hit striking the world, one a shot, wherever its first pellet or bullet struck.</summary>
+    public IReadOnlyList<string> WallSounds { get; init; } = [];
+
+    /// <summary>For a spinning gun: the sound as the trigger starts it spinning up.</summary>
+    public string? SpinUpSound { get; init; }
+
+    /// <summary>For a spinning gun: the sound as it's let go and spins down.</summary>
+    public string? SpinDownSound { get; init; }
 
     /// <summary>Health each pellet, bullet or round takes away.</summary>
     public float Damage { get; set; }
@@ -167,6 +195,9 @@ public sealed class Arsenal
         "weapon_bfg",
     ];
 
+    /// <summary>The click of a gun with too little ammo for a shot.</summary>
+    public const string EmptySound = "weapons/noammo.wav";
+
     private const string ResourceName = "SimpleFps.Core.Weapons.arsenal.json";
 
     private static readonly JsonSerializerOptions ReadOptions = new()
@@ -197,6 +228,12 @@ public sealed class Arsenal
     public IReadOnlyList<AmmoKind> Ammo { get; }
 
     public IReadOnlyList<Gun> Guns { get; }
+
+    /// <summary>Every sound any gun can make, and the empty click, for loading ahead.</summary>
+    public IEnumerable<string> SoundFiles => Guns
+        .SelectMany(g => g.Sounds.Concat(g.WallSounds).Concat(new[] { g.SpinUpSound, g.SpinDownSound }.OfType<string>()))
+        .Append(EmptySound)
+        .Distinct(StringComparer.Ordinal);
 
     /// <summary>A fresh copy of the arsenal built into Core, with its default numbers.</summary>
     public static Arsenal Load()

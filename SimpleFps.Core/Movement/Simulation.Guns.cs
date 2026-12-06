@@ -1,6 +1,8 @@
 using System.Numerics;
 using SimpleFps.Core.Collision;
+using SimpleFps.Core.Bsp;
 using SimpleFps.Core.Combat;
+using SimpleFps.Core.Sounds;
 using SimpleFps.Core.Weapons;
 
 namespace SimpleFps.Core.Movement;
@@ -17,6 +19,9 @@ public sealed partial class Simulation
 
     /// <summary>With every gun out of ammo, the trigger clicks this often while held.</summary>
     public const int EmptyClickTicks = GameInfo.TickRate / 2;
+
+    /// <summary>Shots striking the world are quieter than the guns that fired them.</summary>
+    public const float WallSoundVolume = 0.6f;
 
     /// <summary>What instant hits stop at: walls, doors and glass, but not the clip brushes that only stop players, and not water.</summary>
     public const Contents ShotSolid = Contents.Solid | Contents.Window;
@@ -65,6 +70,7 @@ public sealed partial class Simulation
         s.GunReady = 0f;
         s.RaiseTicks = 0;
         s.Spin = 0f;
+        s.Spinning = false;
     }
 
     /// <summary>
@@ -78,11 +84,17 @@ public sealed partial class Simulation
             s.HoldFire = false;
         }
 
-        AskForGun(ref s, cmd);
+        AskForGun(i, ref s, cmd);
 
         // A change waits for the last shot to recover, then the new gun takes a moment to come up.
         if (s.NextGun >= 0 && s.GunReady < 1f)
         {
+            if (s.Spinning && s.Gun >= 0 && Arsenal.Guns[s.Gun].SpinDownSound is { } spinDown)
+            {
+                GunSound(i, s, spinDown, SoundChannel.GunSpin);
+            }
+
+            s.Spinning = false;
             s.Gun = s.NextGun;
             s.NextGun = -1;
             s.RaiseTicks = RaiseTicks;
@@ -101,6 +113,12 @@ public sealed partial class Simulation
         {
             // A spinning gun spins up while the trigger is held with ammo to fire, and down otherwise.
             bool spinning = trigger && HasAmmo(s, held);
+            if (spinning != s.Spinning && (spinning ? held.SpinUpSound : held.SpinDownSound) is { } sound)
+            {
+                GunSound(i, s, sound, SoundChannel.GunSpin);
+            }
+
+            s.Spinning = spinning;
             float seconds = spinning ? held.SpinUpSeconds : held.SpinDownSeconds;
             float step = seconds > 0f ? 1f / (seconds * GameInfo.TickRate) : 1f;
             s.Spin = Math.Clamp(s.Spin + (spinning ? step : -step), 0f, 1f);
@@ -123,7 +141,7 @@ public sealed partial class Simulation
             else
             {
                 // Out: a click, and the next gun up with ammo comes up. With none, it clicks on.
-                _events.Add(new GameEvent(GameEventKind.Empty, i, Gun: gun.Index));
+                Click(i, s, gun);
                 int next = NextUsable(s, s.Gun, 1);
                 if (next >= 0 && next != s.Gun)
                 {
@@ -139,8 +157,12 @@ public sealed partial class Simulation
         s.GunReady = MathF.Max(s.GunReady - 1f, 0f);
     }
 
-    /// <summary>A number key asks for the gun in its slot; the wheel for the next one along, either way, round and round.</summary>
-    private void AskForGun(ref PlayerState s, in MoveCommand cmd)
+    /// <summary>
+    /// A number key asks for the gun in its slot; the wheel for the next one along, either way,
+    /// round and round. Both pass over guns out of ammo, but a number key for one you carry clicks,
+    /// and the HUD says why (Matthew, 2026-12-07).
+    /// </summary>
+    private void AskForGun(int i, ref PlayerState s, in MoveCommand cmd)
     {
         int wanted = -1;
         if (cmd.Pick is >= 1 and <= Arsenal.Slots)
@@ -148,6 +170,10 @@ public sealed partial class Simulation
             if (Arsenal.InSlot(cmd.Pick) is { } gun && Usable(s, gun))
             {
                 wanted = gun.Index;
+            }
+            else if (Arsenal.InSlot(cmd.Pick) is { Ready: true } empty && s.Holds(empty.Index))
+            {
+                Click(i, s, empty);
             }
         }
         else if (cmd.Cycle != 0)
@@ -203,9 +229,25 @@ public sealed partial class Simulation
                 throw new InvalidOperationException($"{gun.Id} is marked ready, but nothing fires a {gun.Behaviour} yet.");
         }
 
+        if (gun.Sounds.Count > 0)
+        {
+            GunSound(shooter, s, gun.Sounds.Count == 1 ? gun.Sounds[0] : gun.Sounds[(int)(Next() % (uint)gun.Sounds.Count)]);
+        }
+
         PlayerMove.AddKick(ref s, -cmd.Look, gun.Kick, Settings.RecoilTopSpeed);
         _events.Add(new GameEvent(GameEventKind.Fired, shooter, Point: s.Position + (Vector3.UnitZ * s.EyeHeight), Gun: gun.Index));
     }
+
+    /// <summary>A gun with too little ammo for a shot: the click, and an event so the HUD can say so.</summary>
+    private void Click(int player, in PlayerState s, Gun gun)
+    {
+        _events.Add(new GameEvent(GameEventKind.Empty, player, Gun: gun.Index));
+        GunSound(player, s, Arsenal.EmptySound);
+    }
+
+    /// <summary>A sound from a player's gun, following them. Each channel cuts off its own last sound, so a fast gun's shots don't pile up.</summary>
+    private void GunSound(int player, in PlayerState s, string sound, SoundChannel channel = SoundChannel.Gun) =>
+        Sounds.Play(new SoundEvent(sound, s.Position, Emitter: Vitals.Emitter(player, channel), Player: player));
 
     /// <summary>
     /// Pellets or a bullet from the eye, each straying in an oval around the aim by the
@@ -227,12 +269,25 @@ public sealed partial class Simulation
         }
 
         Array.Clear(_tally);
+        int first = _shots.Count;
         for (int p = 0; p < gun.Pellets; p++)
         {
             float turn = NextFraction();
             float @out = NextFraction();
             Vector3 line = InstantHit.Stray(forward, right, up, gun.SpreadWide, gun.SpreadHigh, turn, @out);
             _shots.Add(TraceShot(shooter, gun, eye, line));
+        }
+
+        // One strike sound a shot, where its first pellet met the world, but not the sky.
+        for (int p = first; p < _shots.Count && gun.WallSounds.Count > 0; p++)
+        {
+            ShotLine struck = _shots[p];
+            if (struck.HitWall && (struck.Surface & SurfaceFlags.Sky) == 0)
+            {
+                string sound = gun.WallSounds.Count == 1 ? gun.WallSounds[0] : gun.WallSounds[(int)(Next() % (uint)gun.WallSounds.Count)];
+                Sounds.Play(new SoundEvent(sound, struck.To, Volume: WallSoundVolume, Emitter: Vitals.Emitter(shooter, SoundChannel.Impact)));
+                break;
+            }
         }
 
         for (int target = 0; target < _players.Count; target++)

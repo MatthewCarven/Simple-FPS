@@ -3,6 +3,7 @@ using Godot;
 using SimpleFps.Core.Combat;
 using SimpleFps.Core.Movement;
 using SimpleFps.Core.Weapons;
+using SimpleFps.Game.Player;
 
 namespace SimpleFps.Game.Ui;
 
@@ -19,6 +20,9 @@ public partial class Hud : CanvasLayer
     private const float RedMost = 0.4f;
     private const int LowHealth = 25;
 
+    /// <summary>How long word of a gun out of ammo stays up, fading over its last half.</summary>
+    private const float NoteSeconds = 1.5f;
+
     private static readonly Color Plain = Colors.White;
     private static readonly Color Low = new(1f, 0.35f, 0.3f);
     private static readonly Color Greyed = new(0.75f, 0.75f, 0.75f, 0.55f);
@@ -27,6 +31,7 @@ public partial class Hud : CanvasLayer
     private readonly Label _armour = new();
     private readonly Label _gun = new();
     private readonly Label _ammo = new();
+    private readonly Label _note = new();
     private readonly Crosshair _crosshair = new();
     private readonly ColorRect _red = new() { Color = new Color(0.6f, 0f, 0f, 0f), MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Label _comeBack = new() { Text = "Click or jump to come back", HorizontalAlignment = HorizontalAlignment.Center };
@@ -35,6 +40,7 @@ public partial class Hud : CanvasLayer
     private Arsenal? _arsenal;
     private MoveSettings? _settings;
     private float _deadFor;
+    private float _noteFor;
 
     public void Build()
     {
@@ -76,6 +82,17 @@ public partial class Hud : CanvasLayer
         _gun.OffsetTop = -Margin - 34;
         AddChild(_gun);
 
+        // Above the ammo, word of a gun that can't fire: "Machine gun: no bullets".
+        Style(_note, 22);
+        _note.HorizontalAlignment = HorizontalAlignment.Right;
+        _note.AnchorLeft = _note.AnchorRight = 1f;
+        _note.AnchorTop = _note.AnchorBottom = 1f;
+        _note.OffsetLeft = -500;
+        _note.OffsetRight = -Margin;
+        _note.OffsetTop = -Margin - 118;
+        _note.AddThemeColorOverride("font_color", Low);
+        AddChild(_note);
+
         _crosshair.SetAnchorsPreset(Control.LayoutPreset.Center);
         _crosshair.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(_crosshair);
@@ -98,6 +115,23 @@ public partial class Hud : CanvasLayer
         _settings = settings;
         Visible = player is not null;
         _deadFor = 0f;
+        _noteFor = 0f;
+    }
+
+    /// <summary>
+    /// The player's gun clicked, out of ammo, from the trigger or its number key: the HUD says
+    /// which gun and what it's out of, since the wheel and keys pass over it (Matthew, 2026-12-07).
+    /// </summary>
+    public void Handle(GameEvent e)
+    {
+        if (e.Kind != GameEventKind.Empty || e.Player != LocalPlayer.PlayerIndex || _arsenal is null || e.Gun < 0)
+        {
+            return;
+        }
+
+        Gun gun = _arsenal.Guns[e.Gun];
+        _note.Text = gun.Ammo >= 0 ? $"{gun.Name}: no {_arsenal.Ammo[gun.Ammo].Name}" : gun.Name;
+        _noteFor = NoteSeconds;
     }
 
     public override void _Process(double delta)
@@ -112,6 +146,9 @@ public partial class Hud : CanvasLayer
         _health.AddThemeColorOverride("font_color", health <= LowHealth ? Low : Plain);
         _armour.Text = $"Armour {s.Armour}";
         ShowGun(s);
+        _noteFor = Math.Max(_noteFor - (float)delta, 0f);
+        _note.Visible = _noteFor > 0f && !s.Dead;
+        _note.Modulate = Colors.White with { A = Math.Clamp(_noteFor / (NoteSeconds / 2f), 0f, 1f) };
 
         _deadFor = s.Dead ? _deadFor + (float)delta : 0f;
         _red.Color = _red.Color with { A = RedMost * Mathf.Clamp(_deadFor / RedFadeSeconds, 0f, 1f) };

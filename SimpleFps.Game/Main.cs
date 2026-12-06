@@ -440,6 +440,20 @@ public partial class Main : Node
         OpenMapList();
     }
 
+    /// <summary>The tick in your ears when your shot hurts someone (a placeholder from the sound folder).</summary>
+    private const string HitSound = "weapons/tink1.wav";
+
+    private const float HitSoundVolume = 0.8f;
+
+    /// <summary>Your shot hurt someone else: a tick only you hear, once a shot however many it hit, unless it's switched off.</summary>
+    private void TickOnHit(GameEvent e, WorldSounds sounds)
+    {
+        if (e.Kind == GameEventKind.Hurt && e.Cause == DamageCause.Gun && e.Other == LocalPlayer.PlayerIndex && e.Player != LocalPlayer.PlayerIndex && _options.HitSound)
+        {
+            sounds.PlayHere(HitSound, HitSoundVolume);
+        }
+    }
+
     /// <summary>Loads a map and puts you in it. Returns null, or what went wrong.</summary>
     private string? ShowMap(string name, string? spawnFlag)
     {
@@ -479,11 +493,17 @@ public partial class Main : Node
             DamageNumbers numbers = DamageNumbers.Build(LocalPlayer.PlayerIndex, () => _options.DamageNumbers);
             _view.AddChild(numbers);
             _player.GameEventHappened += numbers.Handle;
+            ShotEffects shots = ShotEffects.Build(sim);
+            _view.AddChild(shots);
+            _player.Ticked += shots.Ticked;
+            _player.GameEventHappened += _hud.Handle;
             LocalPlayer player = _player;
             _hud.Follow(() => player.Current, _arsenal, _settings);
             _sim = sim;
-            _sounds = WorldSounds.Build(_content, _cacheFolder, map, sim.Sounds, objects.SoundFiles.Concat(Vitals.SoundFiles), objects.Links, i => i < sim.Players.Count ? sim.Players[i].Position : null);
+            _sounds = WorldSounds.Build(_content, _cacheFolder, map, sim.Sounds, objects.SoundFiles.Concat(Vitals.SoundFiles).Concat(_arsenal.SoundFiles).Append(HitSound), objects.Links, i => i < sim.Players.Count ? sim.Players[i].Position : null);
             AddChild(_sounds);
+            WorldSounds sounds = _sounds;
+            _player.GameEventHappened += e => TickOnHit(e, sounds);
 
             _map = map;
             _spawn = start.Origin;
@@ -600,7 +620,8 @@ public partial class Main : Node
 
     /// <summary>
     /// Fires each built gun once from the spawn, level, the way the spawn faces, each in a
-    /// simulation of its own, so the hop above is untouched. Every pellet should end at the map's walls.
+    /// simulation of its own, so the hop above is untouched. Every pellet should end at the map's
+    /// walls, and each shot is drawn once, so the effects run without a window.
     /// </summary>
     private bool CheckGuns()
     {
@@ -619,10 +640,17 @@ public partial class Main : Node
             ulong started = Time.GetTicksUsec();
             sim.Tick([new MoveCommand(start.Yaw, 0, 0, 0, Attack: true)]);
             ulong taken = Time.GetTicksUsec() - started;
+            ShotEffects effects = ShotEffects.Build(sim);
+            AddChild(effects);
+            effects.Ticked();
+            effects._Process(0.05);
+            int marks = effects.MarkCount;
+            effects.QueueFree();
             PlayerState s = sim.Players[0];
             string held = s.Gun >= 0 ? sim.Arsenal.Guns[s.Gun].Name : "no gun";
             int walls = sim.Shots.Count(l => l.HitWall);
-            GD.Print($"guns: {held} fired {sim.Shots.Count} lines, {walls} ended at a wall, longest {sim.Shots.Select(l => SysVector3.Distance(l.From, l.To)).DefaultIfEmpty(0).Max():F0} units, tick took {taken / 1000.0:F2} ms");
+            int sounds = sim.Sounds.Waiting;
+            GD.Print($"guns: {held} fired {sim.Shots.Count} lines, {walls} ended at a wall, longest {sim.Shots.Select(l => SysVector3.Distance(l.From, l.To)).DefaultIfEmpty(0).Max():F0} units, tick took {taken / 1000.0:F2} ms, {marks} marks drawn, {sounds} sounds");
             fired &= sim.Shots.Count > 0 && s.Gun == gun.Index;
         }
 

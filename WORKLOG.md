@@ -921,3 +921,65 @@ Checked:
 Not checked: nobody has seen or felt the four new guns, not even in a picture. The parts of step 2 Matthew didn't
 look at are still unseen. No sounds, tracers or hit marks yet (step 4), so in play a machine gun shows only its
 damage numbers.
+
+## 2026-12-07: milestone 5a, step 4: sounds and what shots look like
+
+Matthew tried step 3 on rene09: all the guns work, and the shotgun, double shotgun, chaingun and slug gun feel
+good. He didn't find the machine gun. In the simulation the wheel and the 4 key both reach it, even with his
+saved numbers. But endless ammo was off, and the machine gun shares bullets with the chaingun, which uses up all
+200 in about 7 seconds of holding. After that both are passed over, because guns out of ammo are skipped. His
+saved gun numbers had also moved a little (shotgun spread up or down 3 to 2.75, double shotgun 0.9 to 0.85 shots
+a second, machine gun push 20 to 19, chaingun 30 to 30.6): the panel's sliders took the mouse wheel as the panel
+scrolled under it.
+
+Asked one round, and he took every recommendation:
+- An empty gun is still passed over, but its number key clicks and the HUD says so: "Machine gun: no bullets".
+- The four nudged numbers weren't on purpose: the wheel no longer moves the panel's sliders, and the four are
+  back at their defaults in his `guns.json`.
+- Tracers for bullets only. Shotgun pellets show only where they land, so blasts don't become a cloud of lines.
+- A quiet tick only you hear when your shot hits someone, once a shot, with a panel switch.
+
+My calls, not asked: the slug's beam is a plain straight line, pale blue-white, fading over 0.9 seconds and
+widening as it goes. Puffs are dust-coloured on walls and red on bodies, a third of a second. Marks are dark
+smudges about 5 units across. Up to 160 stay, fading out after 12 seconds, and none go on doors or lifts, where
+they'd hang in the air once those moved. Shots into the sky leave nothing and make no sound. The muzzle light is
+warm, lasts 0.07 seconds, reaches 260 units and casts no shadow. With no gun on screen, trails start 14 units
+ahead of the eye, 5 right and 6 down, about where a gun would be. The sounds are placeholders from
+`content/sound`: the shotgun `weapons/shotgf1b`, the double `weapons/sshotf1b`, the machine gun and chaingun one
+of `weapons/machgf1b` to `5b` a shot, the chaingun's whir `weapons/chngnu1a` up and `chngnd1a` down, the slug gun
+`weapons/railgf1a`, `world/ric1` to `3` where shots strike walls (quieter, at 0.6), `weapons/noammo` for the
+click and `weapons/tink1` for the hit tick.
+
+How it works:
+- **Sounds** are in `arsenal.json`, per gun: `sounds` (one picked a shot by the simulation's dice when there are
+  several), `wallSounds`, and a spinning gun's `spinUpSound` and `spinDownSound`. The simulation plays them through
+  `Simulation.Sounds` from the shooter, each on its own channel (`SoundChannel.Gun`, `GunSpin`, and the new
+  `Impact`), so a new sound cuts off the last on that channel and a chaingun's shots and strikes don't pile up.
+  One strike sound a shot, where its first pellet met the world. `PlayerState.Spinning` notes whether the
+  chaingun was spinning up, to play the whir as it starts and stops; changing gun mid-spin winds it down.
+  `Arsenal.SoundFiles` lists them all for loading ahead with the map. 5b's guns add their own the same way.
+- **The empty click** (`Arsenal.EmptySound`) and an `Empty` event come from the trigger on a dry gun and from a
+  number key for a carried gun with no ammo. The HUD shows its note for 1.5 seconds on the local player's `Empty`.
+- **The hit tick** is the game's, not the simulation's, since only the shooter hears it: `Main.TickOnHit` plays it
+  through `WorldSounds.PlayHere`, unplaced, on a `Hurt` from your gun, and each cuts off the last, so a slug through
+  three stand-ins is one tick. Switch: "Tick when your shot hits" (`PlayerOptions.HitSound`).
+- **What shots look like** is `SimpleFps.Game/World/ShotEffects.cs`, run after each tick from `Simulation.Shots`
+  and the `Fired` and `Hurt` events. Each gun's `trail` in `arsenal.json` (`none`, `tracer`, `beam`) says what it
+  leaves in the air. 5b's flying rounds will draw themselves, but can light the muzzle the same way.
+- The smoke test draws each gun's shot once, so the effects run without a window, and says how many marks and
+  sounds it made.
+
+Checked:
+- 11 new tests in `GunSoundTests`: every ready gun has a sound and the trail asked for, every gun sound is in the
+  content folder, a shot's sound comes from the shooter on the gun channel, the machine gun picks among its five,
+  the chaingun whirs up once when pulled and down once when let go, changing gun mid-spin winds it down, a wall
+  makes one strike sound where it was hit, the sky and open air none, a number key for an empty gun clicks and
+  leaves the gun in hand (the wheel passing over without a word), running dry clicks, and no two players or
+  channels share an emitter.
+- 509 tests pass, and neither build has warnings. Headless smoke tests end exactly where master does on `ringbase`, `redpen`, `q2pduel1`
+  and `rene09` (the same four positions as step 3). Every gun's shot on each draws a mark for each line that hit a
+  wall, and makes its sounds: shot and strike, and the chaingun's whir. 42 sounds load on rene09, none refused.
+
+Not checked: nobody has seen the tracers, beam, puffs, marks or muzzle light, or heard any of the sounds, not even
+in a picture. Whether the marks show on every map's walls (they're decals, drawn over the map's own shader) is
+unseen. Matthew's hand tuning is next, and his numbers then become the defaults in `arsenal.json`.

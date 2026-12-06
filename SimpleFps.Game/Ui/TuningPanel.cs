@@ -62,6 +62,7 @@ public partial class TuningPanel : CanvasLayer
         rows.AddChild(MakeCheck("Fall damage", () => _settings.FallDamage, on => _settings.FallDamage = on, _defaults.FallDamage));
         rows.AddChild(MakeCheck("Endless ammo", () => _settings.EndlessAmmo, on => _settings.EndlessAmmo = on, _defaults.EndlessAmmo));
         rows.AddChild(MakeCheck("Show damage numbers", () => options.DamageNumbers, on => options.DamageNumbers = on, new PlayerOptions().DamageNumbers));
+        rows.AddChild(MakeCheck("Tick when your shot hits", () => options.HitSound, on => options.HitSound = on, new PlayerOptions().HitSound));
 
         // Each built gun's own numbers, with slider ranges judged on its defaults.
         foreach (Gun gun in arsenal.Guns)
@@ -100,6 +101,8 @@ public partial class TuningPanel : CanvasLayer
         var value = new Label { Text = Show(current), CustomMinimumSize = new Vector2(ValueWidth, 0) };
         var slider = new HSlider
         {
+            // The wheel scrolls the panel; it mustn't nudge whichever slider is under the pointer.
+            Scrollable = false,
             MinValue = min,
             MaxValue = Math.Max(max, current),
             Step = step,

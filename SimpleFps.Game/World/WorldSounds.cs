@@ -30,6 +30,9 @@ public partial class WorldSounds : Node3D
 
     private const float Silent = -80f;
 
+    /// <summary>The emitter of sounds played in the listener's ears, apart from any map object's or player's.</summary>
+    private const int HereEmitter = int.MinValue;
+
     private readonly Dictionary<string, BakedSound?> _sounds = new();
     private readonly Dictionary<string, AudioStreamWav> _loopStreams = new();
     private readonly Dictionary<string, AudioStreamWav> _onceStreams = new();
@@ -196,6 +199,30 @@ public partial class WorldSounds : Node3D
         bool ok = test is null || PlayingOneOffs == 1;
         string played = test is null ? "no sound to test with" : $"{test} {(ok ? "played" : "didn't play")} once";
         return (ok, $"sounds: {loops} of {_events.Loops.Count} loops playing where you stand, {played}");
+    }
+
+    /// <summary>
+    /// Plays a sound in the listener's own ears, unplaced and unfaded, such as the tick of a hit
+    /// that only the shooter hears. Each cuts off the last. Load it ahead, through the preload list.
+    /// </summary>
+    public void PlayHere(string name, float volume = 1f)
+    {
+        if (Get(name) is not { } sound)
+        {
+            return;
+        }
+
+        var wanted = new SoundEvent(name, _hearing.Listener, volume, SoundFalloff.None, Emitter: HereEmitter);
+        foreach (OneOff old in _oneOffs.Where(o => o.Event.Emitter == HereEmitter).ToList())
+        {
+            old.Player.QueueFree();
+            _oneOffs.Remove(old);
+        }
+
+        Node player = PlayerEverywhere(Stream(_onceStreams, sound, loop: false));
+        _oneOffs.Add(new OneOff(wanted, player));
+        SetVolume(player, Decibels(volume));
+        Play(player);
     }
 
     /// <summary>A sound by its file name, loaded once per map. Null if it's refused.</summary>

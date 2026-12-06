@@ -144,6 +144,9 @@ public struct PlayerState
     /// <summary>How far a spinning gun in hand has spun up, from 0 at rest to 1 at full speed.</summary>
     public float Spin;
 
+    /// <summary>Whether a spinning gun in hand was spinning up last tick, so its sounds play as it starts and stops.</summary>
+    public bool Spinning;
+
     /// <summary>Guns carried, one bit for each place in the arsenal.</summary>
     public int GunsHeld;
 

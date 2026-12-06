@@ -15,6 +15,9 @@ public sealed class PlayerOptions
     /// <summary>Hits on other players float up as numbers (Matthew, 2026-12-07, with a switch to hide them).</summary>
     public bool DamageNumbers { get; set; } = true;
 
+    /// <summary>A quiet tick in your ears when your shot hurts someone, once a shot (Matthew, 2026-12-07, with a switch).</summary>
+    public bool HitSound { get; set; } = true;
+
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);

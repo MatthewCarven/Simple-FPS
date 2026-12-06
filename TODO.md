@@ -162,10 +162,16 @@ from another game's code, and its numbers are tuned by hand on the panel.
       The current search uses a box around the whole trace, which is slow across a big map. Done (step 3):
       `BspCollision.TraceLine`, the same answers as the box search on every map, about 18 times faster.
       Doors, lifts and trains are hit where they are that tick.
-- [ ] What a shot looks like: tracers, hit marks, the slug's trail, and a small light at the muzzle.
+- [x] What a shot looks like: tracers, hit marks, the slug's trail, and a small light at the muzzle. Done
+      (step 4): a streak for each bullet, none for pellets (Matthew), the slug's straight beam, a puff where
+      every shot lands (red on a body), a mark on the wall that fades after 12 seconds, and a brief light
+      with no shadow. Not seen by anyone yet.
 - [x] A plain HUD: health, armour, ammo and a crosshair. Health, armour and the crosshair done (step 1);
       the gun and its ammo at the bottom right (step 2).
-- [ ] Sounds for firing, hits, pain and death, from `content/sound` as placeholders.
+- [x] Sounds for firing, hits, pain and death, from `content/sound` as placeholders. Done: pain and death
+      (step 1); each gun's shot, the chaingun's whir up and down, a strike sound where a shot meets a wall,
+      the empty click, and a tick only you hear when your shot hits (Matthew, with a panel switch) (step 4).
+      Not heard by anyone yet.
 - [x] Panel settings whose starting values are my call, not asked: fall damage is off, and each gun's
       damage, kick and push. Fall damage done (step 1). Each built gun's damage, kick and push done (step 2),
       plus pellets, spread and shots a second, saved to `user://guns.json` apart from the defaults.
@@ -179,8 +185,15 @@ from another game's code, and its numbers are tuned by hand on the panel.
       gun and ammo, changing guns, running dry (untick endless ammo and fire 100 shells), and the panel's
       Shotgun rows. Seen on rene09 2026-12-07: the shotgun kills a stand-in, the damage numbers look right
       and the shove feels good. Not yet: changing guns, running dry, the panel's rows and the kick.
-- [ ] Matthew: try step 3 by hand: the double shotgun (3), machine gun (4), chaingun (5, spinning up while
-      held) and slug gun (9, through a line of stand-ins). Nobody has seen or felt them yet.
+- [x] Matthew: try step 3 by hand: the double shotgun (3), machine gun (4), chaingun (5, spinning up while
+      held) and slug gun (9, through a line of stand-ins). Done 2026-12-07: all work and feel good; he didn't
+      find the machine gun, most likely because the chaingun had used up the bullets they share.
+- [x] Say why a gun can't be picked. Done (step 4): a number key for a carried gun with no ammo clicks and the
+      HUD says "Machine gun: no bullets"; the wheel still passes over it (Matthew).
+- [x] The panel's sliders moved when the wheel scrolled over them, nudging four of Matthew's gun numbers. Done
+      (step 4): the wheel only scrolls the panel, and the four are back at their defaults.
+- [ ] `user://guns.json` saves every number of every gun, so once saved it hides any later change to
+      `arsenal.json`'s defaults. Save only what differs from the defaults, or say so on the panel.
 - [ ] Tune how much the rapid guns' kick adds to a backwards hop: the machine gun and chaingun add about 250
       a second, reaching the 700 top speed in under 4 seconds, against the shotgun's 8 (step 4, by hand).
 

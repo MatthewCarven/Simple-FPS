@@ -8,6 +8,11 @@
 // on the 0 key. Speeds are in map units a second; spreads are the most a pellet strays, in degrees,
 // sideways ("spreadWide") and up or down ("spreadHigh"); "kick" pushes the shooter back along their
 // aim and "push" shoves whoever each pellet or bullet hits.
+//
+// Sounds are files under content/sound, placeholders until we have our own: "sounds" for a shot (one
+// picked a shot when there are several), "wallSounds" for where it strikes the world, and a spinning
+// gun's "spinUpSound" and "spinDownSound". "trail" is what a shot leaves in the air: "none" (shotgun
+// pellets show only where they land), "tracer" (a streak a bullet) or "beam" (the slug's line).
 {
   "ammo": [
     { "id": "shells",   "name": "shells",   "spot": "ammo_shells",   "max": 100, "start": 100, "pickup": 10 },
@@ -26,21 +31,28 @@
     {
       "id": "shotgun", "name": "Shotgun", "slot": 2, "spot": "weapon_shotgun", "ammo": "shells", "pickupAmmo": 10,
       "behaviour": "instant", "ready": true,
+      "sounds": ["weapons/shotgf1b.wav"], "wallSounds": ["world/ric1.wav", "world/ric2.wav", "world/ric3.wav"],
       "pellets": 12, "damage": 4, "spreadWide": 4, "spreadHigh": 3, "shotsPerSecond": 1, "kick": 90, "push": 12
     },
     {
       "id": "doubleshotgun", "name": "Double shotgun", "slot": 3, "spot": "weapon_supershotgun", "ammo": "shells", "ammoPerShot": 2, "pickupAmmo": 10,
       "behaviour": "instant", "ready": true,
+      "sounds": ["weapons/sshotf1b.wav"], "wallSounds": ["world/ric1.wav", "world/ric2.wav", "world/ric3.wav"],
       "pellets": 20, "damage": 6, "spreadWide": 8, "spreadHigh": 3.5, "shotsPerSecond": 0.9, "kick": 220, "push": 12
     },
     {
       "id": "machinegun", "name": "Machine gun", "slot": 4, "spot": "weapon_machinegun", "ammo": "bullets", "pickupAmmo": 50,
-      "behaviour": "instant", "ready": true,
+      "behaviour": "instant", "ready": true, "trail": "tracer",
+      "sounds": ["weapons/machgf1b.wav", "weapons/machgf2b.wav", "weapons/machgf3b.wav", "weapons/machgf4b.wav", "weapons/machgf5b.wav"],
+      "wallSounds": ["world/ric1.wav", "world/ric2.wav", "world/ric3.wav"],
       "damage": 8, "spreadWide": 2, "spreadHigh": 2, "shotsPerSecond": 10, "kick": 25, "push": 20
     },
     {
       "id": "chaingun", "name": "Chaingun", "slot": 5, "spot": "weapon_chaingun", "ammo": "bullets", "pickupAmmo": 50,
-      "behaviour": "instant", "ready": true,
+      "behaviour": "instant", "ready": true, "trail": "tracer",
+      "sounds": ["weapons/machgf1b.wav", "weapons/machgf2b.wav", "weapons/machgf3b.wav", "weapons/machgf4b.wav", "weapons/machgf5b.wav"],
+      "wallSounds": ["world/ric1.wav", "world/ric2.wav", "world/ric3.wav"],
+      "spinUpSound": "weapons/chngnu1a.wav", "spinDownSound": "weapons/chngnd1a.wav",
       "damage": 6, "spreadWide": 3, "spreadHigh": 3, "shotsPerSecond": 30, "spinFrom": 8, "spinUpSeconds": 1, "spinDownSeconds": 0.5,
       "kick": 10, "push": 15
     },
@@ -61,7 +73,8 @@
     },
     {
       "id": "sluggun", "name": "Slug gun", "slot": 9, "spot": "weapon_railgun", "ammo": "slugs", "pickupAmmo": 10,
-      "behaviour": "instant", "ready": true,
+      "behaviour": "instant", "ready": true, "trail": "beam",
+      "sounds": ["weapons/railgf1a.wav"], "wallSounds": ["world/ric1.wav", "world/ric2.wav", "world/ric3.wav"],
       "damage": 100, "passThrough": true, "shotsPerSecond": 0.67, "kick": 250, "push": 400
     },
     {
