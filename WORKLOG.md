@@ -1124,3 +1124,14 @@ Matthew said go on (2026-12-07).
 Smoke runs on ringbase, redpen, q2pduel1 and rene09 end where master's do, with every built pickup drawn (136,
 80, 33, 44) and no sound refused. 556 tests pass, no warnings. Not checked: how any of it looks or sounds, since the
 smoke test runs without a window; the shapes' faces, glow, outline and flash have only been compiled, not seen.
+
+## 2026-12-07: 5c pictures
+
+Matthew let me take windowed pictures (`--shot`) before his hand test, from spawns a scratch program picked for
+the pickups in view. Every kind draws the right way out: on q2pduel1 a cyan cells box, and looking down at the
+shells spot the spawn stands on (taken at once, "+10 shells" on the HUD), its faint orange outline; a green cross
+on a teleporter pad; ringbase's double shotgun diamond, orange; on rene09 silver hexagons (shards small, the medium
+armour bigger), crosses, magenta, red and yellow boxes and the machine gun's yellow diamond; on rene16 orange and
+cyan boxes. Nothing needed changing. The soft glow behind each shows in dark places and barely against bright
+walls. Not seen: the edge flash (gone before a picture is taken) and the spinning and bobbing (pictures are still).
+q2pduel1's first two spawns stand on a pickup, so you take it as you arrive.
