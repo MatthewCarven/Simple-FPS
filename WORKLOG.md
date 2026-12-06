@@ -1025,3 +1025,46 @@ Matthew asked for 5a on master. Master had one commit of its own since 5a began 
 was merged into `claude/5a-guns-a65c7f` first, cleanly (PLAN.md and TODO.md only), and master then fast-forwarded
 to it. 510 tests pass on the merged result, and the build has no warnings; nothing but those two files changed
 from what was tested and smoke-run. Not pushed. 5b and 5c can start from master.
+
+## 2026-12-07: milestone 5c planned (pickups)
+
+Started from master `bb44426` in its own worktree (`claude/5c-pickups-d60291`), beside 5b. Asked Matthew three short
+rounds, and he took every recommendation:
+- Respawn times by kind, as in that era: guns, ammo and health 30 s, armour 20 s, and the big health 20 s after its
+  extra has worn off. All on the panel.
+- One kind of armour. Each spot adds its amount (light 25, medium 50, heavy 100, shard 2) up to 200, and armour soaks
+  two-thirds of every hit until it's gone.
+- Small (+2) and big (+100) health can take you over 100, up to 200, and anything over 100 drains back a point a
+  second. Normal (+10) and large (+25) stop at 100.
+- The sidearm is what you spawn with, named in the data. 5b builds it beside this, so until it's ready here the
+  lowest-numbered built gun stands in: the shotgun, with the 10 shells it brings when picked up.
+- Our own shapes, one per kind, coloured by what they feed: guns are tall spinning diamonds in their ammo's colour
+  (double shotgun and big blast bigger), ammo small boxes in the same colour, health green crosses sized by amount,
+  armour silver hexagon plates. All glow softly and bob. Colours: shells orange, bullets yellow, grenades magenta,
+  rockets red, cells cyan, slugs violet.
+- A faint outline of the shape stays at a spot while its pickup is away. No countdown.
+- Picking up shows a short line on the HUD ("Rocket launcher", "+25 health", "+10 shells") and a brief faint flash
+  round the screen's edge in the pickup's colour, besides its sound.
+- A gun you didn't carry comes up at once only if you're holding the sidearm (or its stand-in); otherwise it waits
+  on its number key.
+- Teams take turns among the pickups we build, so a big-health-and-quad spot always gives big health until
+  power-ups exist.
+- A gun you already carry gives its ammo and goes, unless your ammo for it is full, when it stays for someone else.
+- Dropping your gun when you die waits for bots (milestone 6).
+
+Counted across the 366 deathmatch maps (the 354 `.bsp` files plus the 12 overrides that play another's under their
+own name): 21,256 pickups. Only 62 carry `team` (29 teams, 28 of them mixing kinds, mostly with power-ups), 46
+`targetname`, 8 `target` (picking it up fires it: `q2lt1`'s grenade launcher sets off a lift) and 7 behaviour flags:
+flag 1, appears when triggered, on 6 in `q2start` and a quad in `rene11`, none with a name, so they never appear,
+as in the original; flag 2, can't be picked up, on one health in `q2start`. The skill flags (256, 512, 1024) mean
+nothing in deathmatch. `count` on ammo (four in `q2dm7`) sets how much it gives. `wait` turns up on 10, which
+nothing reads.
+
+My calls, not asked: armour doesn't soak falls; stand-ins pick things up like anyone, as bots will; a spot whose
+gun isn't built yet (5b's four, here) stays empty and is listed as not handled yet, and comes alive once its gun is
+ready; the damage number shows what a hit took in all, health and armour together.
+
+Steps, each committed and checked with Matthew before the next: 1, the simulation (the rules file, spots, taking,
+coming back, teams, triggered pickups, spawning with the sidearm, armour soak, the drain over 100, tests); 2, what
+you see and hear (shapes, outlines, HUD line and flash, sounds, the panel); 3, his hand test and tuning, and the
+docs.
