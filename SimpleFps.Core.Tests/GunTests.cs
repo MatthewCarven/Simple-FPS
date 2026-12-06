@@ -103,11 +103,11 @@ public class GunTests
     }
 
     [Fact]
-    public void FivebsGunsAreDeclaredButNotReady()
+    public void FivebsGunsStillToBuildAreDeclaredButNotReady()
     {
         Arsenal arsenal = Arsenal.Load();
 
-        foreach (string id in new[] { "sidearm", "pulsegun", "grenadelauncher", "rocketlauncher", "bigblast" })
+        foreach (string id in new[] { "sidearm", "pulsegun", "grenadelauncher", "bigblast" })
         {
             Assert.False(arsenal.Find(id)!.Ready, id);
         }
@@ -164,6 +164,28 @@ public class GunTests
         Assert.Equal(10, fresh.Find("shotgun")!.Kick);
         fresh.ApplyTuning("{ not json");
         Assert.Equal(10, fresh.Find("shotgun")!.Kick);
+    }
+
+    [Fact]
+    public void OnlyNumbersMovedFromTheirDefaultsAreSaved()
+    {
+        static string Squeezed(string json) => string.Concat(json.Where(c => !char.IsWhiteSpace(c)));
+
+        // So a later change to a default isn't hidden behind the number saved before it (5b).
+        Arsenal tuned = Arsenal.Load();
+        Assert.Equal("{}", Squeezed(tuned.TuningToJson()));
+
+        tuned.Find("shotgun")!.Kick = 95;
+        Assert.Equal("""{"shotgun":{"kick":95}}""", Squeezed(tuned.TuningToJson()));
+
+        // Put back to its default, it's no longer saved.
+        tuned.Find("shotgun")!.Kick = Arsenal.Load().Find("shotgun")!.Kick;
+        Assert.Equal("{}", Squeezed(tuned.TuningToJson()));
+
+        // The defaults are the file's own, not always the built-in one's.
+        Arsenal kit = Kit();
+        kit.Find("sluggun")!.Push = 300;
+        Assert.Equal("""{"sluggun":{"push":300}}""", Squeezed(kit.TuningToJson()));
     }
 
     // Carrying and changing guns.

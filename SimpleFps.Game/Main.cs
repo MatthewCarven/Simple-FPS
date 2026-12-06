@@ -448,7 +448,7 @@ public partial class Main : Node
     /// <summary>Your shot hurt someone else: a tick only you hear, once a shot however many it hit, unless it's switched off.</summary>
     private void TickOnHit(GameEvent e, WorldSounds sounds)
     {
-        if (e.Kind == GameEventKind.Hurt && e.Cause == DamageCause.Gun && e.Other == LocalPlayer.PlayerIndex && e.Player != LocalPlayer.PlayerIndex && _options.HitSound)
+        if (e.Kind == GameEventKind.Hurt && e.Cause is DamageCause.Gun or DamageCause.Blast && e.Other == LocalPlayer.PlayerIndex && e.Player != LocalPlayer.PlayerIndex && _options.HitSound)
         {
             sounds.PlayHere(HitSound, HitSoundVolume);
         }
@@ -496,6 +496,9 @@ public partial class Main : Node
             ShotEffects shots = ShotEffects.Build(sim);
             _view.AddChild(shots);
             _player.Ticked += shots.Ticked;
+            RoundEffects rounds = RoundEffects.Build(sim);
+            _view.AddChild(rounds);
+            _player.Ticked += rounds.Ticked;
             _player.GameEventHappened += _hud.Handle;
             LocalPlayer player = _player;
             _hud.Follow(() => player.Current, _arsenal, _settings);
@@ -648,6 +651,12 @@ public partial class Main : Node
             effects.QueueFree();
             PlayerState s = sim.Players[0];
             string held = s.Gun >= 0 ? sim.Arsenal.Guns[s.Gun].Name : "no gun";
+            if (gun.Flies)
+            {
+                fired &= s.Gun == gun.Index && CheckRound(sim, gun, held, taken);
+                continue;
+            }
+
             int walls = sim.Shots.Count(l => l.HitWall);
             int sounds = sim.Sounds.Waiting;
             GD.Print($"guns: {held} fired {sim.Shots.Count} lines, {walls} ended at a wall, longest {sim.Shots.Select(l => SysVector3.Distance(l.From, l.To)).DefaultIfEmpty(0).Max():F0} units, tick took {taken / 1000.0:F2} ms, {marks} marks drawn, {sounds} sounds");
@@ -655,6 +664,40 @@ public partial class Main : Node
         }
 
         return fired;
+    }
+
+    /// <summary>
+    /// Flies the round just fired until it stops, drawing each tick, so a flying gun's round, light
+    /// and blast run without a window. It should stop at the map's walls, as every pellet does.
+    /// </summary>
+    private bool CheckRound(Simulation sim, Gun gun, string held, ulong firstTick)
+    {
+        RoundEffects effects = RoundEffects.Build(sim);
+        AddChild(effects);
+        int ticks = 1;
+        int drawn = 0;
+        effects.Ticked();
+        drawn = Math.Max(drawn, effects.FlyingCount);
+        int sounds = sim.Sounds.Waiting;
+        sim.Sounds.TakeWaiting(new List<SoundEvent>());
+        while (sim.Rounds.Count > 0 && ticks < Simulation.RoundLifeTicks)
+        {
+            sim.Tick([new MoveCommand(sim.Players[0].Yaw, 0, 0, 0)]);
+            ticks++;
+            effects.Ticked();
+            effects._Process(0.05);
+            drawn = Math.Max(drawn, effects.FlyingCount);
+            sounds += sim.Sounds.Waiting;
+            sim.Sounds.TakeWaiting(new List<SoundEvent>());
+        }
+
+        Impact? stop = sim.Impacts.Count > 0 ? sim.Impacts[0] : null;
+        int blasts = effects.BlastCount;
+        int scorches = effects.ScorchCount;
+        effects.QueueFree();
+        string where = stop is { } i ? $"stopped at {(i.HitWall ? "a wall" : i.Target >= 0 ? "a body" : "nothing")} {SysVector3.Distance(i.Point, sim.Players[0].Position):F0} units away" : "never stopped";
+        GD.Print($"guns: {held} fired a round that flew {ticks} ticks and {where}, first tick took {firstTick / 1000.0:F2} ms, {drawn} drawn, {blasts} blasts and {scorches} scorches drawn, {sounds} sounds");
+        return stop is { HitWall: true } && (!gun.Blasts || blasts == 1);
     }
 
     /// <summary>Listens from the spawn, and plays one sound through the simulation's events, which needs no window or speakers.</summary>

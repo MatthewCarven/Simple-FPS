@@ -1025,3 +1025,94 @@ Matthew asked for 5a on master. Master had one commit of its own since 5a began 
 was merged into `claude/5a-guns-a65c7f` first, cleanly (PLAN.md and TODO.md only), and master then fast-forwarded
 to it. 510 tests pass on the merged result, and the build has no warnings; nothing but those two files changed
 from what was tested and smoke-run. Not pushed. 5b and 5c can start from master.
+
+## 2026-12-07: milestone 5b planned
+
+5b is built in its own worktree (`claude/5b-rounds-25d0b9`, from master `bb44426`), beside 5c's pickups. Asked
+Matthew two short rounds, and he took every recommendation:
+- Your own blasts hurt you at half strength and shove you fully, both panel settings. A jump with a rocket at your
+  feet should cost roughly 30 to 40 health.
+- The big blast's sight damage: when the ball bursts, everyone with a clear line to the burst within a long reach
+  (about 1,000 units) is hurt too, less with distance, on top of the wide blast close by. Nothing happens while it
+  flies.
+- The big blast winds up: the trigger starts a charging hum and the ball leaves about 0.8 seconds later. Once
+  started it can't be called off.
+- Grenades go off 2.5 seconds after firing, or at once on touching any player but the shooter. Your own grenades
+  pass through you, so you can drop one at your feet and jump off its blast.
+- Rounds never take on the shooter's own speed, so aim stays predictable and hopping backwards while firing still
+  sends rounds away at full speed.
+- Three steps, each committed and tried by Matthew before the next: 1 flying rounds, the rocket launcher and
+  blasts, so a blast jump can be tried first; 2 the sidearm, pulse gun and grenade launcher; 3 the big blast, then
+  his tuning.
+
+My calls, told to Matthew with the second round and not objected to: a blast reaches you only with a clear line
+from it to some part of your body, so walls and closed doors shelter you, and doors, lifts and trains count where
+they are that tick. Damage and shove both fall off in a straight line from full at the centre to nothing at the
+edge, and the shove points from the blast to your middle, so a blast under your feet throws you up; blasts ignore
+recoil's top speed. A round that strikes someone does its hit damage to them and its blast to everyone else in
+reach, one damage number a blast a person. Your rounds pass through you; rounds into the sky vanish without going
+off; rounds fly through water unchanged. Bolts fly straight with no gravity, the sidearm's slow and the pulse
+gun's faster, and the pulse gun fires at a steady rate from the first shot. Each round carries a small light with
+no shadow and each blast flashes a bigger one for a moment, in colours of our own. Once the sidearm is built it's
+the gun in your hand at spawn, being slot 1; 5c makes it the only one.
+
+## 2026-12-07: milestone 5b, step 1: flying rounds, the rocket launcher and blasts
+
+How it works:
+- **Rounds live in the simulation** (`SimpleFps.Core/Movement/Simulation.Rounds.cs`, with `Round`, `Impact` and
+  `BlastFalloff` in `SimpleFps.Core/Weapons/Round.cs`). `Simulation.Fire` launches one for a flying gun: from the
+  eye, along the aim, at the gun's `speed`. Every tick, after all the players have moved and before the map's
+  objects do, each round flies on, a round fired this tick included. It stops at the nearest of the world and its
+  moving things (`_shotWorld.TraceLine`, solid and glass, as instant hits) and every body but its shooter's (the
+  dead too, as instant hits do). Into the sky it's simply gone; after 10 seconds of meeting nothing, too.
+  `Simulation.Rounds` lists those in flight (each with an `Id` that counts up, so the game can follow one) and
+  `Simulation.Impacts` where rounds stopped this tick, against what, and whether they went off. 5d's breakable
+  walls and shootable doors can read `Impacts`.
+- **Blasts**: a round with a `blastRadius` goes off where it stops. Whoever it struck takes the gun's `damage` and
+  `push` along its line (cause `Gun`); everyone else whose middle is within reach takes `blastDamage` and
+  `blastPush` times the share left at that distance (`BlastFalloff.Share`: 1 at the centre down to 0 at the edge),
+  shoved straight from the blast to their middle, cause `Blast`. Only if the blast has a clear line to the body's
+  middle or one of its corners, looked for from 1 unit off the surface it went off against. The shooter is
+  included, and `Simulation.Hurt` scales their own blasts by `MoveSettings.SelfBlastHurt` (0.5) and
+  `SelfBlastShove` (1), on the panel under Guns. Blasts aren't held to recoil's top speed.
+- **Sounds**: each gun's `flySound` loops from its round while it flies, on a loop taken from the map's sound
+  loops and given back for the next round when it stops; `blastSounds` play where it goes off. The hit tick now
+  ticks for blasts as well as shots.
+- **New numbers on `Gun`**, each with a panel row for guns that use it: `speed`, `blastDamage`, `blastRadius`,
+  `blastPush`. And `roundLight` and `blastLight` (colour, reach up to 600, and a blast's flash length), which the
+  file checks. A flying gun marked ready with no speed is refused.
+- **Saved gun numbers**: `user://guns.json` now keeps only the numbers moved from their defaults (the TODO item
+  from 5a). It used to save every number of every gun, and Matthew's held the rocket's old declared `push` of 0,
+  which would have hidden the new default. Every number in his file matched master's defaults, so it was trimmed
+  to `{}`, losing nothing; a copy of the old one is in my scratchpad, not the repo.
+- **What it looks like** (`SimpleFps.Game/World/RoundEffects.cs`, my look, not asked): a rocket is a short
+  glowing capsule with a warm light, trailing grey smoke puffs, drawn leaving from where a gun at the hip would be
+  and closing onto its true line within a tenth of a second. A blast is a fiery ball growing to about half its
+  reach and fading over 0.4 seconds, a bright flash of light that fades over 0.45, and a dark scorch about 44 units
+  across on the wall, fading after 20 seconds (none on doors, lifts or the sky). No light casts a shadow.
+
+The rocket launcher's starting numbers, mine, for Matthew to tune: speed 800, a direct hit 100 with a push of
+400, a blast of 100 at the centre reaching 150 with a push of 650, 1.25 shots a second, kick 80 (unchanged).
+Sounds: `weapons/rocklf1a` to fire, `weapons/rockfly` while it flies, `weapons/rocklx1a` where it goes off. On a
+flat floor: a plain jump rises 43 units; jumping and firing at your feet in the same tick rises about 297 for 35
+health; firing at your feet standing still rises 170 for 41; running, then jumping and firing 60 degrees down
+behind you, reaches 767 units a second for 28.
+
+Checked:
+- 21 new tests in `RoundTests`: the rocket launcher's data, a rocket flying straight at its own speed whatever the
+  shooter's, going off at a wall with its sound and its loop stopping (and the next rocket reusing the loop), a
+  direct hit taking the hit and the one beside taking the blast, the falloff's numbers, blasts hurting and shoving
+  less with distance and not at all out of reach, walls sheltering bodies, a body seen over a low wall still hurt
+  and over a tall one not, your own blast at half (and at the panel's other shares) with the shove past recoil's
+  top speed, a blast jump rising more than four times a jump for 20 to 50 health, your rounds passing through you
+  but hitting the dead, the sky taking a round with no blast, rounds timing out, a closed door stopping a rocket and
+  sheltering whoever is behind it, the same rounds from the same commands, every flying gun's lights, and bad
+  lights or a missing speed refused. One more in `GunTests`: only numbers moved from their defaults are saved.
+- 532 tests pass, and neither build has warnings.
+- Headless smoke tests end exactly where master does: `ringbase` speed 209 at <140.03125, 693.5033, -65.69096>,
+  `redpen` speed 103 at <1564.2627, -2463.7998, -375.96875>, `q2pduel1` speed 209 at <-249.76724, -487.52664,
+  480.86456>, `rene09` speed 103 at <533.61646, 827.96875, -240.30211>. Each also fires a rocket from its first
+  spawn, which flies to a wall (16 to 102 ticks), goes off, and draws one blast and one scorch.
+
+Not checked: nobody has seen a rocket, its smoke, a blast, its light or a scorch, or heard the rocket's sounds, not
+even in a picture. A blast jump has only been run in the tests and a probe, never felt.

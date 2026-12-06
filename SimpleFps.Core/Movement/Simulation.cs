@@ -150,8 +150,11 @@ public sealed partial class Simulation
     public void Hurt(int player, in Damage damage)
     {
         ref PlayerState s = ref CollectionsMarshal.AsSpan(_players)[player];
-        s.Velocity += damage.Direction * damage.Push;
-        int amount = (int)MathF.Round(damage.Amount, MidpointRounding.AwayFromZero);
+
+        // Your own blasts hurt you at half strength and shove you fully (Matthew, 2026-12-07), both panel settings.
+        bool own = damage.Cause == DamageCause.Blast && damage.Attacker == player;
+        s.Velocity += damage.Direction * (own ? damage.Push * Settings.SelfBlastShove : damage.Push);
+        int amount = (int)MathF.Round(own ? damage.Amount * Settings.SelfBlastHurt : damage.Amount, MidpointRounding.AwayFromZero);
         if (s.Dead || amount <= 0)
         {
             return;
@@ -177,7 +180,8 @@ public sealed partial class Simulation
     /// <summary>
     /// Advances one tick, with a command for each player; players beyond the commands given stand
     /// idle. Players move first, taking the speed of anything they step off and touching what they
-    /// end up in; then the map's objects move, carrying and shoving them. The dead lie still,
+    /// end up in; then flying rounds move, a round fired this tick included; then the map's objects
+    /// move, carrying and shoving them. The dead lie still,
     /// moving only as they're thrown, until it's time to come back.
     /// </summary>
     public void Tick(ReadOnlySpan<MoveCommand> commands)
@@ -185,6 +189,7 @@ public sealed partial class Simulation
         Objects.ClearEvents();
         _events.Clear();
         _shots.Clear();
+        _impacts.Clear();
         Span<PlayerState> players = CollectionsMarshal.AsSpan(_players);
         for (int i = 0; i < players.Length; i++)
         {
@@ -208,6 +213,7 @@ public sealed partial class Simulation
             state.LastJump = cmd.Jump;
         }
 
+        MoveRounds();
         Objects.Advance(players);
     }
 

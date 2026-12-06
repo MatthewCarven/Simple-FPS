@@ -197,20 +197,30 @@ from another game's code, and its numbers are tuned by hand on the panel.
       HUD says "Machine gun: no bullets"; the wheel still passes over it (Matthew).
 - [x] The panel's sliders moved when the wheel scrolled over them, nudging four of Matthew's gun numbers. Done
       (step 4): the wheel only scrolls the panel, and the four are back at their defaults.
-- [ ] `user://guns.json` saves every number of every gun, so once saved it hides any later change to
-      `arsenal.json`'s defaults. Save only what differs from the defaults, or say so on the panel.
+- [x] `user://guns.json` saves every number of every gun, so once saved it hides any later change to
+      `arsenal.json`'s defaults. Save only what differs from the defaults, or say so on the panel. Done at 5b
+      step 1: only numbers moved from their defaults are saved, and Matthew's file (all defaults) was trimmed.
 - [x] Tune how much the rapid guns' kick adds to a backwards hop: the machine gun and chaingun add about 250
       a second, reaching the 700 top speed in under 4 seconds, against the shotgun's 8 (step 4, by hand).
       Kept as it is (Matthew, 2026-12-07).
 
-5b, flying rounds and blasts (after 5a, beside 5c):
-- [ ] Sidearm, pulse gun, grenade launcher, rocket launcher and big blast.
-- [ ] Rounds fly inside the simulation and hit the world, moving things and players. Grenades bounce.
-- [ ] Blasts shove and hurt everyone in reach, less with distance, the shooter included. Your own blasts hurt
-      you at half strength (my call, a panel setting). Blast jumping is a wanted trick.
-- [ ] Moving lights on energy rounds, rockets and explosions: small, no shadows.
-- [ ] Their sounds, from `content/sound` as placeholders.
-- [ ] Matthew: tune by hand, and try a blast jump.
+5b, flying rounds and blasts (after 5a, beside 5c). Planned 2026-12-07 (WORKLOG): three steps, 1 flying rounds,
+the rocket launcher and blasts, 2 sidearm, pulse gun and grenade launcher, 3 big blast and Matthew's tuning.
+- [ ] Sidearm, pulse gun, grenade launcher, rocket launcher and big blast. Rocket launcher done (step 1).
+- [ ] Rounds fly inside the simulation and hit the world, moving things and players. Grenades bounce. Done for
+      rockets (step 1): they stop at walls, doors, lifts, trains and bodies, pass through their shooter and vanish
+      into the sky. Grenades are step 2.
+- [x] Blasts shove and hurt everyone in reach, less with distance, the shooter included. Your own blasts hurt
+      you at half strength and shove you fully (Matthew, 2026-12-07, both panel settings). Blast jumping is a
+      wanted trick. Done (step 1): walls and closed doors shelter you, and a jump with a rocket at your feet rises
+      about 297 units for 35 health.
+- [ ] Moving lights on energy rounds, rockets and explosions: small, no shadows. Done for rockets and blasts
+      (step 1), from each gun's `roundLight` and `blastLight` in `arsenal.json`.
+- [ ] Their sounds, from `content/sound` as placeholders. The rocket's done (step 1).
+- [ ] Matthew: try step 1 by hand: the rocket launcher (7) at stand-ins, a blast jump (look down, jump and fire
+      together), walls sheltering, and the panel's Rocket launcher rows and "Own blasts" shares. Nobody has seen or
+      heard any of it yet.
+- [ ] Matthew: tune by hand, and try a blast jump. His numbers then become the defaults in `arsenal.json`.
 
 5c, pickups (after 5a, beside 5b):
 - [ ] The maps' weapon, ammo, health and armour spots, drawn as our own glowing, colour-coded shapes

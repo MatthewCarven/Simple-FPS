@@ -2,11 +2,16 @@ using System.Numerics;
 
 namespace SimpleFps.Core.Combat;
 
-/// <summary>What did the hurting. Blasts (5b) and the map's hurt zones, lava, crushing and telefrags (5d) add theirs here.</summary>
+/// <summary>What did the hurting. The map's hurt zones, lava, crushing and telefrags (5d) add theirs here.</summary>
 public enum DamageCause
 {
+    /// <summary>A pellet, bullet or slug, or a flying round striking someone.</summary>
     Gun,
+
     Fall,
+
+    /// <summary>A round going off nearby (5b). Your own hurt you and shove you by the shares set on the panel.</summary>
+    Blast,
 }
 
 /// <summary>

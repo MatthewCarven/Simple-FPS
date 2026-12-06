@@ -225,6 +225,10 @@ public sealed partial class Simulation
                 FireInstant(shooter, s, gun, cmd);
                 break;
 
+            case GunBehaviour.Rocket:
+                Launch(shooter, s, gun, cmd);
+                break;
+
             default:
                 throw new InvalidOperationException($"{gun.Id} is marked ready, but nothing fires a {gun.Behaviour} yet.");
         }

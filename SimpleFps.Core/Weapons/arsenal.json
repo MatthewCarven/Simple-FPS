@@ -13,6 +13,15 @@
 // picked a shot when there are several), "wallSounds" for where it strikes the world, and a spinning
 // gun's "spinUpSound" and "spinDownSound". "trail" is what a shot leaves in the air: "none" (shotgun
 // pellets show only where they land), "tracer" (a streak a bullet) or "beam" (the slug's line).
+//
+// Guns whose rounds fly (5b): "speed" is how fast a round leaves the eye, never taking on the
+// shooter's own speed. "damage" and "push" are for whoever a round strikes. A round with a
+// "blastRadius" goes off where it stops: "blastDamage" and "blastPush" at the centre, falling off in a
+// straight line to nothing at the edge, for everyone else in reach, the shooter included (whose own
+// blasts hurt and shove them by the panel's shares). "flySound" loops from a round in flight and
+// "blastSounds" play where it goes off. "roundLight" is the small light a round carries and
+// "blastLight" a blast's brief flash, both casting no shadow: "colour" is red, green and blue from 0
+// to 1, "reach" in map units (600 at most), "seconds" how long a flash lasts.
 {
   "ammo": [
     { "id": "shells",   "name": "shells",   "spot": "ammo_shells",   "max": 100, "start": 100, "pickup": 10 },
@@ -63,8 +72,12 @@
     },
     {
       "id": "rocketlauncher", "name": "Rocket launcher", "slot": 7, "spot": "weapon_rocketlauncher", "ammo": "rockets", "pickupAmmo": 10,
-      "behaviour": "rocket", "ready": false,
-      "damage": 100, "shotsPerSecond": 1.25, "kick": 80, "push": 0
+      "behaviour": "rocket", "ready": true,
+      "sounds": ["weapons/rocklf1a.wav"], "flySound": "weapons/rockfly.wav", "blastSounds": ["weapons/rocklx1a.wav"],
+      "roundLight": { "colour": [1.0, 0.55, 0.2], "reach": 220 },
+      "blastLight": { "colour": [1.0, 0.6, 0.25], "reach": 480, "seconds": 0.45 },
+      "speed": 800, "damage": 100, "push": 400, "blastDamage": 100, "blastRadius": 150, "blastPush": 650,
+      "shotsPerSecond": 1.25, "kick": 80
     },
     {
       "id": "pulsegun", "name": "Pulse gun", "slot": 8, "spot": "weapon_hyperblaster", "ammo": "cells", "pickupAmmo": 50,

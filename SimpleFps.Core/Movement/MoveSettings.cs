@@ -59,6 +59,12 @@ public sealed class MoveSettings
     /// <summary>Recoil can't push you past this speed in the direction it's pushing.</summary>
     public float RecoilTopSpeed { get; set; } = 700f;
 
+    /// <summary>Share of a blast's damage your own blasts do to you (Matthew, 2026-12-07: half).</summary>
+    public float SelfBlastHurt { get; set; } = 0.5f;
+
+    /// <summary>Share of a blast's shove your own blasts give you (Matthew, 2026-12-07: all of it), so blast jumps work.</summary>
+    public float SelfBlastShove { get; set; } = 1f;
+
     /// <summary>Guns never use up ammo, for testing. Off: ammo counts (5a).</summary>
     public bool EndlessAmmo { get; set; }
 
@@ -100,6 +106,8 @@ public sealed class MoveSettings
         new("Wall grace", "Squeeze amount", s => s.SqueezeAmount, (s, v) => s.SqueezeAmount = v, 0, 10, 0.5f),
         new("Wall grace", "Squeeze speed", s => s.SqueezeSpeed, (s, v) => s.SqueezeSpeed = v, 10, 300, 5),
         new("Guns", "Recoil top speed", s => s.RecoilTopSpeed, (s, v) => s.RecoilTopSpeed = v, 100, 2000, 25),
+        new("Guns", "Own blasts: share of hurt", s => s.SelfBlastHurt, (s, v) => s.SelfBlastHurt = v, 0, 1, 0.05f),
+        new("Guns", "Own blasts: share of shove", s => s.SelfBlastShove, (s, v) => s.SelfBlastShove = v, 0, 3, 0.05f),
         new("Play", "Stand-ins", s => s.StandIns, (s, v) => s.StandIns = v, 0, Combat.Vitals.MaxStandIns, 1),
         new("Running", "Run speed", s => s.RunSpeed, (s, v) => s.RunSpeed = v, 100, 600, 10),
         new("Running", "Acceleration", s => s.Accelerate, (s, v) => s.Accelerate = v, 1, 30, 0.5f),

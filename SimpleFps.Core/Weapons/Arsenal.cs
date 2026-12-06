@@ -149,6 +149,44 @@ public sealed class Gun
     /// <summary>Speed each pellet, bullet or round that hits adds to whoever it hits, along its line.</summary>
     public float Push { get; set; }
 
+    /// <summary>
+    /// How fast a flying round leaves the eye, in units a second, along the aim. Rounds never take on
+    /// the shooter's own speed (Matthew, 2026-12-07), so aim stays predictable and hopping backwards
+    /// while firing still sends them away at full speed.
+    /// </summary>
+    public float Speed { get; set; }
+
+    /// <summary>
+    /// Health a round's blast takes from someone at its centre. It falls off in a straight line to
+    /// nothing at <see cref="BlastRadius"/>, as the shove does. Whoever the round struck takes
+    /// <see cref="Damage"/> and <see cref="Push"/> instead.
+    /// </summary>
+    public float BlastDamage { get; set; }
+
+    /// <summary>How far a blast reaches, from where the round went off to the middle of a body. 0 for a round that doesn't blast.</summary>
+    public float BlastRadius { get; set; }
+
+    /// <summary>Speed a blast adds to someone at its centre, away from it. Blasts aren't held to the recoil top speed.</summary>
+    public float BlastPush { get; set; }
+
+    /// <summary>Whether its rounds go off where they stop, hurting and shoving everyone in reach.</summary>
+    public bool Blasts => BlastRadius > 0f;
+
+    /// <summary>Whether it fires rounds that fly, rather than hitting at once.</summary>
+    public bool Flies => Behaviour != GunBehaviour.Instant;
+
+    /// <summary>A sound that loops from each round while it flies.</summary>
+    public string? FlySound { get; init; }
+
+    /// <summary>Sounds where a round goes off, one picked a blast by the simulation's dice.</summary>
+    public IReadOnlyList<string> BlastSounds { get; init; } = [];
+
+    /// <summary>The small light each round carries while it flies, if any.</summary>
+    public GunLight? RoundLight { get; init; }
+
+    /// <summary>The brief flash where a round goes off, if any.</summary>
+    public GunLight? BlastLight { get; init; }
+
     /// <summary>Its place in <see cref="Arsenal.Guns"/>, which is how players and events name it.</summary>
     [JsonIgnore]
     public int Index { get; internal set; } = -1;
@@ -166,6 +204,25 @@ public sealed class Gun
         float rate = Spins ? SpinFrom + ((ShotsPerSecond - SpinFrom) * Math.Clamp(spin, 0f, 1f)) : ShotsPerSecond;
         return GameInfo.TickRate / MathF.Max(rate, SlowestShotsPerSecond);
     }
+}
+
+/// <summary>
+/// A small moving light for the game to draw, casting no shadow (PLAN.md, Lighting): one carried by
+/// a flying round, or a blast's brief flash.
+/// </summary>
+public sealed class GunLight
+{
+    /// <summary>The most a light may reach and still count as small, in map units.</summary>
+    public const float MostReach = 600f;
+
+    /// <summary>Red, green and blue, each from 0 to 1.</summary>
+    public IReadOnlyList<float> Colour { get; init; } = [1f, 1f, 1f];
+
+    /// <summary>How far it reaches, in map units.</summary>
+    public float Reach { get; init; }
+
+    /// <summary>How long a blast's flash lasts. A round's light lasts as long as the round.</summary>
+    public float Seconds { get; init; }
 }
 
 /// <summary>
@@ -215,10 +272,14 @@ public sealed class Arsenal
 
     private readonly Gun?[] _bySlot = new Gun?[Slots + 1];
 
-    private Arsenal(List<AmmoKind> ammo, List<Gun> guns)
+    /// <summary>The file this was read from, which holds its defaults.</summary>
+    private readonly string _source;
+
+    private Arsenal(List<AmmoKind> ammo, List<Gun> guns, string source)
     {
         Ammo = ammo;
         Guns = guns;
+        _source = source;
         foreach (Gun gun in guns)
         {
             _bySlot[gun.Slot] = gun;
@@ -231,7 +292,7 @@ public sealed class Arsenal
 
     /// <summary>Every sound any gun can make, and the empty click, for loading ahead.</summary>
     public IEnumerable<string> SoundFiles => Guns
-        .SelectMany(g => g.Sounds.Concat(g.WallSounds).Concat(new[] { g.SpinUpSound, g.SpinDownSound }.OfType<string>()))
+        .SelectMany(g => g.Sounds.Concat(g.WallSounds).Concat(g.BlastSounds).Concat(new[] { g.SpinUpSound, g.SpinDownSound, g.FlySound }.OfType<string>()))
         .Append(EmptySound)
         .Distinct(StringComparer.Ordinal);
 
@@ -310,9 +371,22 @@ public sealed class Arsenal
             {
                 throw new InvalidDataException($"{gun.Id} needs at least one round a shot and one pellet.");
             }
+
+            if (gun.Ready && gun.Flies && gun.Speed <= 0f)
+            {
+                throw new InvalidDataException($"{gun.Id} fires rounds that fly, so it needs a speed.");
+            }
+
+            foreach (GunLight light in new[] { gun.RoundLight, gun.BlastLight }.OfType<GunLight>())
+            {
+                if (light.Colour.Count != 3 || light.Colour.Any(c => c is < 0f or > 1f) || light.Reach is <= 0f or > GunLight.MostReach || light.Seconds < 0f)
+                {
+                    throw new InvalidDataException($"{gun.Id} has a light that isn't three colours from 0 to 1 with a reach up to {GunLight.MostReach}.");
+                }
+            }
         }
 
-        return new Arsenal(file.Ammo, file.Guns);
+        return new Arsenal(file.Ammo, file.Guns, json);
     }
 
     /// <summary>The gun on a number key, 1 to 10, or null.</summary>
@@ -323,13 +397,25 @@ public sealed class Arsenal
 
     public Gun? Find(string id) => Guns.FirstOrDefault(g => g.Id == id);
 
-    /// <summary>The panel's numbers for every gun, by id and then by setting, for saving apart from the defaults.</summary>
+    /// <summary>
+    /// The panel's numbers that differ from the defaults, by gun id and then by setting, for saving
+    /// apart from them. A number left at its default isn't saved, so a later change to the defaults
+    /// still shows (5b: every number used to be saved, which hid new defaults behind old ones).
+    /// </summary>
     public string TuningToJson()
     {
+        Arsenal defaults = Parse(_source);
         var all = new Dictionary<string, Dictionary<string, float>>();
         foreach (Gun gun in Guns)
         {
-            all[gun.Id] = GunTunable.All.ToDictionary(t => t.Key, t => t.Get(gun));
+            Gun original = defaults.Guns[gun.Index];
+            Dictionary<string, float> changed = GunTunable.All
+                .Where(t => t.Get(gun) != t.Get(original))
+                .ToDictionary(t => t.Key, t => t.Get(gun));
+            if (changed.Count > 0)
+            {
+                all[gun.Id] = changed;
+            }
         }
 
         return JsonSerializer.Serialize(all, WriteOptions);
@@ -407,7 +493,21 @@ public sealed record GunTunable(
             g => (0, Roomy(g.Kick, 100), 5)),
         new("push", "Push a hit", g => g.Push, (g, v) => g.Push = MathF.Max(v, 0), _ => true,
             g => (0, Roomy(g.Push, 50), g.Push > 100 ? 10 : 1)),
+        new("speed", "Round speed", g => g.Speed, (g, v) => g.Speed = MathF.Max(v, MinRoundSpeed), g => g.Flies,
+            g => (MinRoundSpeed, Roomy(g.Speed, 500), 10)),
+        new("blastDamage", "Blast damage at the centre", g => g.BlastDamage, (g, v) => g.BlastDamage = MathF.Max(v, 0), g => g.Blasts,
+            g => (0, Roomy(g.BlastDamage, 50), 1)),
+        new("blastRadius", "Blast reach", g => g.BlastRadius, (g, v) => g.BlastRadius = MathF.Max(v, MinBlastRadius), g => g.Blasts,
+            g => (MinBlastRadius, Roomy(g.BlastRadius, 100), 5)),
+        new("blastPush", "Blast push at the centre", g => g.BlastPush, (g, v) => g.BlastPush = MathF.Max(v, 0), g => g.Blasts,
+            g => (0, Roomy(g.BlastPush, 100), 10)),
     ];
+
+    /// <summary>A round can't be slowed to a stop from the panel.</summary>
+    private const float MinRoundSpeed = 50f;
+
+    /// <summary>A blast's reach can't be taken to nothing from the panel, which would turn it into a round that doesn't blast.</summary>
+    private const float MinBlastRadius = 10f;
 
     /// <summary>Three times the default, or at least <paramref name="least"/>, so there's room either way.</summary>
     private static float Roomy(float value, float least) => MathF.Max(MathF.Ceiling(value * 3f), least);
