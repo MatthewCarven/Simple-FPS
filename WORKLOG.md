@@ -661,3 +661,17 @@ closed doors cutting sound off, and how the view looks while riding. Nobody has 
 those are covered by Core tests only. The calls I made from memory of the original haven't been compared with the
 original game. Crushing and everything that opens to a shot wait for milestone 5, and `func_plat2`,
 `func_conveyor`, `func_object` and `trigger_elevator` aren't built (TODO.md).
+
+## 2026-12-06: milestone 4 merged
+
+All three parts are on `master`, each checked from the planning session before merging, with Matthew's OK each time.
+- 4a (sounds): the first fix for a "leaked at exit" warning relied on a 0.1 s wait and still leaked in 3 of 4 runs
+  here, so it went back; the second waits for the audio thread and held over 5 runs.
+- 4b (triggers, teleporters, push zones): clashed with 4a in five files, only where both had added side by side.
+  Both sides kept. 375 tests passed on the merge.
+- 4c (doors, lifts, trains, buttons): a plain fast-forward. 429 tests pass, the build has no warnings, and headless
+  smoke tests on `ringbase`, `redpen` and `rene09` end where they did on the branch.
+
+Still open from milestone 4 are Matthew's hand checks in TODO.md (a lift launch, walking off the train, the swinging
+door, doors cutting sound off, the view while riding, the teleporter pad's brightness). Milestone 5, guns, is next,
+and it carries everything that needs a shot or does damage.
