@@ -1103,3 +1103,24 @@ Nothing to see yet: this is the simulation side, with tests. Step 2 draws and pl
 
 All 556 tests pass and the build has no warnings. Not checked: nothing of this can be seen or heard yet, and no
 one has played it.
+
+## 2026-12-07: milestone 5c step 2, what you see and hear
+
+Matthew said go on (2026-12-07).
+- `PickupView` draws every pickup we build in our own shapes, built in code: guns are diamonds standing on their
+  point, spinning, in their ammo's colour (double shotgun and big blast 1.3 times the size); ammo small boxes in the
+  same colour; health green plus signs and armour silver hexagon plates, both turned to face you so they read from
+  any side, and sized by how much they give (a shard or small health about half a heavy armour or big health). All
+  are unlit, brighter at the edges, breathe gently, bob, and have a soft glow behind them added onto the scene.
+  Away, a pickup leaves a faint still outline of its edges. Kinds we don't build aren't drawn.
+- Picking up shows its line low in the middle of the HUD for 2.5 s (two within 0.3 s share it: "Shotgun, +10
+  shells"), and a 0.4 s faint flash round the screen's edge in its colour. The log says `picked up: ...`.
+- The pickup and respawn sounds load with the map's others and play at the spot.
+- The panel has a Pickups section after the movement switches: "Spawn with every gun (testing, from your next
+  spawn)", then every time, limit and amount, with Reset putting them back. Closing the panel saves them to
+  `user://pickups.json`, read at start-up on top of the built-in numbers.
+- Each map's log has a `pickups:` line: how many drawn and out, by kind, how many not built, and what you spawn with.
+
+Smoke runs on ringbase, redpen, q2pduel1 and rene09 end where master's do, with every built pickup drawn (136,
+80, 33, 44) and no sound refused. 556 tests pass, no warnings. Not checked: how any of it looks or sounds, since the
+smoke test runs without a window; the shapes' faces, glow, outline and flash have only been compiled, not seen.
