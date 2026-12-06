@@ -701,3 +701,25 @@ their own and replacing before shipping. That's why pickups are our own shapes.
 Split into three sessions. 5a builds health, damage, the stand-ins, the five guns, their lights and sounds and a
 plain HUD, and gets tuned by hand. Then 5b (pickups) and 5c (map things that need damage) run side by side in
 worktrees, since both only need 5a's health and damage and touch different files.
+
+## 2026-12-07: milestone 5 widened to ten guns
+
+Matthew changed the plan the day after it was made: a gun for every one of the nine weapon spots the maps place,
+plus the sidearm, so ten, and he's fine with it taking more sessions. He left how closely each should match its
+original to me. The maps were built around those nine kinds, so each spot now hands out the kind its author
+meant, where five guns would have made three different spots hand out the same one.
+
+He pointed out that Quake 2's game code is public. It is, under the GPL, which means copying any of it would put
+our whole game under the GPL. So the rule stays as it was for map objects: write each gun from how it behaves in
+play, never from that code. Names, look and numbers are ours. Two guns need names of our own, because the
+originals' belong to another game: the rapid energy gun (working name "pulse gun") and the huge energy blast
+("big blast"). The other names are ordinary words for ordinary guns.
+
+My calls, not asked: the sidearm fires a slow glowing bolt, not an instant hit; grenades thrown by hand are left
+out, so grenade pickups only feed the launcher.
+
+Now four sessions. 5a: health, stand-ins, the HUD and the five instant-hit guns (shotgun, double shotgun,
+machine gun, chaingun, slug gun). It also declares all ten guns and the six kinds of ammo, so later sessions
+share one list. Then 5b (the five guns whose rounds fly: sidearm, pulse gun, grenade launcher, rocket launcher,
+big blast, with blasts and their lights) beside 5c (pickups). Then 5d (map things that need damage), last
+because breaking walls and barrels use 5b's blasts. The five-gun card for 5a was withdrawn and replaced.

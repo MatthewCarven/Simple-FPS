@@ -114,8 +114,8 @@ zones 40, relays 24, hurt zones 23, `func_wall` 65, ambient sound spots (`target
       ignored it.
 
 ## Milestone 5
-Agreed 2026-12-06. Three sessions: 5a first, then 5b and 5c side by side in worktrees, since both need 5a's
-health and damage.
+Agreed 2026-12-06, widened 2026-12-07 (Matthew: a gun for every one of the maps' nine weapon spots, and more
+sessions is fine). Four sessions: 5a first, then 5b and 5c side by side in worktrees, then 5d.
 
 Out of the 354 deathmatch maps, by maps: weapon spots are rocket launcher 311, railgun 290, super shotgun 282,
 chaingun 281, grenade launcher 271, machinegun 255, hyperblaster 185, shotgun 167 and BFG 89. Ammo: rockets
@@ -123,43 +123,65 @@ chaingun 281, grenade launcher 271, machinegun 255, hyperblaster 185, shotgun 16
 small 156. Armour: combat 240, shards 187, body 173, jacket 155. 5 maps have no weapon spots, and 34 have
 only one kind.
 
-5a, health and guns:
+The ten guns. Names are working names, ours to change. Each is written from how that kind of gun plays, not
+from another game's code, and its numbers are tuned by hand on the panel.
+
+| Gun | Map spot | Ammo | How it plays | Built in |
+|---|---|---|---|---|
+| Sidearm | none, you spawn with it | endless | A slow glowing bolt. Weak. | 5b |
+| Shotgun | `weapon_shotgun` | shells | Instant hit, a tight cluster of pellets. | 5a |
+| Double shotgun | `weapon_supershotgun` | shells, two a shot | Instant hit, a wide spread, one hard kick. | 5a |
+| Machine gun | `weapon_machinegun` | bullets | Instant hit, rapid, steady recoil. | 5a |
+| Chaingun | `weapon_chaingun` | bullets | Instant hit, spins up to a very fast rate and eats ammo. | 5a |
+| Slug gun | `weapon_railgun` | slugs | Instant hit that passes through people. Slow to fire, hits and kicks hard. | 5a |
+| Grenade launcher | `weapon_grenadelauncher` | grenades | Lobbed grenades that bounce, and go off on a timer or on hitting someone. | 5b |
+| Rocket launcher | `weapon_rocketlauncher` | rockets | A straight-flying rocket with a blast. | 5b |
+| Pulse gun | `weapon_hyperblaster` | cells | A rapid stream of glowing bolts. | 5b |
+| Big blast | `weapon_bfg` | cells, many a shot | A slow, huge glowing ball with a wide blast that also hurts whoever can see it go off. | 5b |
+
+5a, health and the instant-hit guns:
 - [ ] Health, damage, dying and respawning, all judged in the simulation.
 - [ ] Stand-in players (Matthew): idle players at other spawn spots, with health. Hits and blasts knock them
       about, and they die and respawn. They're ordinary players with no input, so bots can take them over at
       milestone 6. Drawn as a plain shape until models arrive.
-- [ ] Five guns as data files, our own designs (Matthew): a sidearm (instant hit, you spawn with it), a
-      spread gun (instant hit, many pellets, one hard kick), a fast energy gun (glowing rounds, steady
-      recoil), a blast launcher (a round that explodes, shoving and hurting everyone near, you included) and
-      a long-range precision gun (instant hit, slow, hits hard, kicks hard).
-- [ ] Recoil pushes the shooter, hits push the target, and blasts shove everyone in reach. Replaces the test
-      gun on left mouse.
-- [ ] Ammo for every gun but the sidearm, which never runs out (Matthew). Until 5b's pickups you spawn
-      holding all five with ammo, and a panel switch gives endless ammo for testing.
+- [ ] Guns as data files. All ten are declared here with their six kinds of ammo, so 5b and 5c share one
+      list. Built here: shotgun, double shotgun, machine gun, chaingun and slug gun.
+- [ ] Recoil pushes the shooter and hits push the target. Replaces the test gun on left mouse.
+- [ ] Ammo for every gun but the sidearm, which never runs out (Matthew). Until 5c's pickups you spawn
+      holding every gun built so far, with ammo, and a panel switch gives endless ammo for testing.
 - [ ] Switching guns: number keys and the mouse wheel.
 - [ ] Long shots walk the map's tree along the line (moved from Later), and hit moving things and players.
       The current search uses a box around the whole trace, which is slow across a big map.
-- [ ] Moving lights on energy rounds, muzzle flashes and explosions: small, no shadows.
+- [ ] What a shot looks like: tracers, hit marks, the slug's trail, and a small light at the muzzle.
 - [ ] A plain HUD: health, armour, ammo and a crosshair.
-- [ ] Sounds for firing, hits, blasts, pain and death, from `content/sound` as placeholders.
-- [ ] Panel settings whose starting values are my call, not asked: your own blasts hurt you at half
-      strength, fall damage is off, and each gun's damage, kick and push.
+- [ ] Sounds for firing, hits, pain and death, from `content/sound` as placeholders.
+- [ ] Panel settings whose starting values are my call, not asked: fall damage is off, and each gun's
+      damage, kick and push.
 - [ ] Matthew: tune by hand, including how fast recoil alone can take you (PLAN.md, open items).
 
-5b, pickups (after 5a):
+5b, flying rounds and blasts (after 5a, beside 5c):
+- [ ] Sidearm, pulse gun, grenade launcher, rocket launcher and big blast.
+- [ ] Rounds fly inside the simulation and hit the world, moving things and players. Grenades bounce.
+- [ ] Blasts shove and hurt everyone in reach, less with distance, the shooter included. Your own blasts hurt
+      you at half strength (my call, a panel setting). Blast jumping is a wanted trick.
+- [ ] Moving lights on energy rounds, rockets and explosions: small, no shadows.
+- [ ] Their sounds, from `content/sound` as placeholders.
+- [ ] Matthew: tune by hand, and try a blast jump.
+
+5c, pickups (after 5a, beside 5b):
 - [ ] The maps' weapon, ammo, health and armour spots, drawn as our own glowing, colour-coded shapes
       (Matthew), with pickup and respawn sounds. They come back after a while.
-- [ ] Each common weapon spot hands out the nearest of the five guns (Matthew): shotgun and super shotgun
-      the spread gun; machinegun, chaingun and hyperblaster the energy gun; rocket launcher, grenade launcher
-      and BFG the blast launcher; railgun the precision gun. Ammo spots feed the matching gun.
+- [ ] Each of the nine common weapon spots hands out its own gun, and each ammo spot feeds the guns that use
+      it (the table above).
 - [ ] You spawn with only the sidearm, and carry every gun you pick up (my call, not asked).
 - [ ] Armour soaks part of each hit until it's used up (my call, not asked).
 - [ ] The keys pickups carry: `team` (one of a group appears), `targetname` (appears when triggered) and
       `spawnflags`.
 - [ ] Rare spots from other games' add-ons (21 weapon kinds, each in 3 maps or fewer, plus their ammo and
       items) are listed in each map's log, not built.
+- [ ] Grenades thrown by hand are left out (my call): grenade pickups only feed the launcher.
 
-5c, map things that need damage (after 5a):
+5d, map things that need damage (after 5b, for its blasts):
 - [ ] Buttons you shoot (`health` key), doors that open to a shot, and secret doors with no name. 4c lists
       what waits: 88 buttons, 207 doors and most secret doors.
 - [ ] Walls that break (`func_explosive`, 63 across all maps) and exploding barrels (`misc_explobox`, 14 in 5

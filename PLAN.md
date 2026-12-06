@@ -20,7 +20,7 @@ instead of snagging on them, and every shot and blast shoves you about.
 | Pushes | Every explosion shoves you. Gunfire pushes both shooter and target a little, so your own gun steers you mid-hop. |
 | Map objects | Agreed 2026-11-25. Teleporters keep your speed, turned to face the exit, where the original stopped you dead. Jumping off a moving lift or train keeps its speed, so lift launches and train surfing are tricks. Teleporters get our own glowing pad, since the original's model isn't ours. Sounds come in with map objects instead of waiting for guns. Settled by hand at 4b: a push zone only takes hold of you on its own floor or while you're moving up through it, so you can fall past a jump pad, and a jump pad keeps your speed while you hold a movement key. A tuning panel switch brings back the original's push zones. Settled at 4c: doors and lifts back off when you're in their way, while trains, spinning things, crusher doors and doors that never close wait for you to move, until damage exists. Leaving a moving thing keeps all of its speed whichever way you leave it, and landing on one takes its flat speed off yours. A spinning floor carries you round without turning your view. |
 | Sounds | Agreed 2026-11-25 (4a). Looping sounds fade as in the original, full volume within 80 units and silent by about 413, whatever the map's keys say, since that's what the maps' authors heard. One-off sounds follow the map's attenuation and volume. Both are cut off as in the original: loops by the map's visibility data from around your eye and a 400-unit limit, one-offs by what can be heard from their spot. Closed doors cut both off through the map's areas (4c). A triggered sound spot whose file has a cue point loops on for good once set off, as in the original (4c). |
-| Guns | Agreed 2026-12-06. Five guns to start, one per kind, all our own designs: a sidearm, a spread gun, a fast energy gun with glowing rounds, a blast launcher and a long-range precision gun. The maps' nine common weapon spots each hand out the nearest of the five. The sidearm never runs out, so steering by recoil is always there; every other gun uses the maps' ammo pickups. Until bots arrive, stand-in players with health stand at other spawn spots to be shot, knocked about and respawned. Pickups are our own glowing, colour-coded shapes, and there's no gun on screen yet: the only models to hand are a pack's remakes of Quake 2's, which aren't ours to ship. |
+| Guns | Agreed 2026-12-06, widened 2026-12-07. Ten guns: a sidearm you spawn with, plus one for each of the nine weapon spots the maps were built around, so every spot hands out the kind of gun its map's author meant (Matthew, who is fine with it taking more sessions). Each plays like the kind it stands for: shotgun, double shotgun, machine gun, chaingun, grenade launcher, rocket launcher, a rapid energy gun, a slug gun that shoots through people, and a slow, huge energy blast. They're written by us from how such guns behave, never from another game's code, with our own names, look and numbers, at whatever closeness feels right in play. Every gun still follows our rules: it kicks the shooter and shoves the target. The sidearm never runs out, so steering by recoil is always there; every other gun uses the maps' ammo pickups. Until bots arrive, stand-in players with health stand at other spawn spots to be shot, knocked about and respawned. Pickups are our own glowing, colour-coded shapes, and there's no gun on screen yet: the only models to hand are a pack's remakes of Quake 2's, which aren't ours to ship. |
 | Server movement | Agreed 2026-11-08. Each server owns its movement settings, and only its host (or admins they name) can change them. A change is announced to everyone at once and takes effect at the next round. The announcement carries a picture the game draws itself: a jump run with the old numbers and the new, both arcs drawn, plus the old and new values. Servers with changed movement get a badge and a one-line summary, like "low gravity, fast run", in the server list. |
 | Lighting | Cheap. Each map's own baked light, plus small moving lights on energy rounds, muzzle flashes and explosions. |
 | Textures | Maps keep their look. High-res swapped in where names match, otherwise the original or a stand-in. A per-map file can override any of it. A switch flips between high-res and the originals (2026-11-24). Original textures stay smooth, as now, not pixelated. Skies are each map's own, and a high-res sky only swaps in if it's the original redrawn (2026-11-24). |
@@ -100,7 +100,9 @@ gravity 800, jump 270, step 18, body 32 wide and 56 tall. Our changes:
 
 **Weapons.** Defined in data files, not code, so a huge arsenal means adding data. Each weapon has
 damage, fire rate, knockback, recoil, and optional light. Code is only needed for each new behaviour:
-instant hit, projectile, guided, homing, placed gadget, turret.
+instant hit, projectile, guided, homing, placed gadget, turret. Quake 2's game code is public, but under the
+GPL: copying any of it would put our whole game under the GPL too. So guns are written from how they behave
+in play, never from that code, the same rule as for map objects (2026-12-07).
 
 **Lighting.** Baked light goes in as a texture layer. Moving lights are small and cast no shadows. Since 4b
 the world shaders give the baked light out as emission and take small run-time lights on top, with ambient
@@ -151,10 +153,11 @@ Each is about one session, and each ends in something you can run.
    door or lift backs off. Monsters in single-player maps are ignored. 4b (triggers, teleporters, push
    and hurt zones) built 2026-11-25, and tried by hand on `q2pduel1`. 4c (doors, lifts, buttons, trains,
    spinning things, walls, pools, their sounds, and closed doors cutting sound off) built 2026-11-26.
-5. **Guns.** Five guns of our own design, health, damage, knockback, recoil, energy round lights, and pickups
-   placed from the map's own item spots, with stand-in players to shoot at until bots arrive. Also the map
-   objects that need damage: buttons you shoot, walls that break, crushing, hurt zones, lava and slime.
-   Planned 2026-12-06 as three sessions: 5a health and guns, then 5b pickups and 5c map damage side by side.
+5. **Guns.** Ten guns (a sidearm and one for each of the maps' nine weapon spots), health, damage, knockback,
+   recoil, energy round lights, and pickups placed from the map's own item spots, with stand-in players to
+   shoot at until bots arrive. Also the map objects that need damage: buttons you shoot, walls that break,
+   crushing, hurt zones, lava and slime. Planned 2026-12-06 and widened 2026-12-07 to four sessions: 5a
+   health and the instant-hit guns, then 5b flying rounds and blasts beside 5c pickups, then 5d map damage.
    Power-ups wait.
 6. **Bots.** Paths generated at bake time, then a real deathmatch. This is the first full game. MD2 models
    are baked here, for the bots' bodies.
@@ -192,5 +195,7 @@ Each is about one session, and each ends in something you can run.
   physics it shortens your body in mid-air to fit low openings, and doesn't lift your legs.
 - Hopping keeps speed but never gains it, so going faster than a run comes from blasts, recoil and jump
   pads. How fast recoil alone can take you gets decided once it's playable.
-- How many weapons the normal game has, compared with Destruction mode. Five to start (2026-12-06). Whether
-  the normal game ends up with more gets decided after playing them.
+- How many weapons the normal game has, compared with Destruction mode. Ten (2026-12-07): a sidearm and one
+  for each of the nine weapon spots the maps place.
+- Names for the guns. TODO.md has working names. Two need names of our own, since the originals' are another
+  game's: the rapid energy gun and the huge energy blast.
