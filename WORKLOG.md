@@ -1008,3 +1008,12 @@ the spring-back's room check starts inside their body and a body you're already 
 again and you go straight through. He'd found that too ("you have to push forwards again to pass through") and
 likes it as a mechanic, so it stays. `HealthTests.PressingIntoSomeoneThenPushingAgainTakesYouThrough` pins it,
 and `BodyCollision` and PLAN.md's movement notes say why, so nobody fixes it by mistake.
+
+## 2026-12-07: crushing, settled for 5d
+
+Matthew noticed that blocking a lift makes it reverse, where the original crushed you. He likes ours better, as
+more like real doors, which hurt you only when someone else makes them. Asked one question, and he took the
+recommendation: in 5d, a door or lift moving on its own keeps backing off, but one a player set going (pressed its
+button, or walked into its trigger) crushes whoever blocks it, and the kill is that player's. The map's own
+crushers (trains, spinning things and crusher doors with damage set) hurt as already planned. TODO's 5d list and
+PLAN.md's map objects row say so. Nothing built: it's 5d's.
