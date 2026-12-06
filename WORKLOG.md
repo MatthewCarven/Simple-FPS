@@ -996,5 +996,15 @@ gun behaviours in at `Simulation.Fire` (the step 2 entry says how) and gives the
 `arsenal.json` (the step 4 entry). 5c's pickups hand out guns through `PlayerState.GunsHeld` and ammo through
 `PlayerState.Ammo`, with each gun's and ammo kind's map spot and pickup amount already in the file.
 
-Still not checked: whether the wall marks show on maps other than rene09, the step 1 items Matthew hasn't looked
-at (bumping into stand-ins, dying from a fall), and how any of it holds up with more than one real player.
+Still not checked: whether the wall marks show on maps other than rene09, dying from a fall (step 1), and how any
+of it holds up with more than one real player.
+
+## 2026-12-07: pushing through someone, kept
+
+Still on rene09, Matthew found he could get through a stand-in, pushed a little aside. Dead centre, they stop
+you. In the simulation two things do it. Walking into someone off-centre, the corner slide eases you round them.
+And pressing into them squeezes you to 24 wide; ease off and you spring back to 32 a little inside them, because
+the spring-back's room check starts inside their body and a body you're already inside never blocks you. Push
+again and you go straight through. He'd found that too ("you have to push forwards again to pass through") and
+likes it as a mechanic, so it stays. `HealthTests.PressingIntoSomeoneThenPushingAgainTakesYouThrough` pins it,
+and `BodyCollision` and PLAN.md's movement notes say why, so nobody fixes it by mistake.

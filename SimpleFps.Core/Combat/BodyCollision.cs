@@ -9,6 +9,12 @@ namespace SimpleFps.Core.Combat;
 /// player's body, so bodies are solid to each other (Matthew, 2026-12-07). The dead are solid to
 /// nobody, and a body you already overlap never blocks you, so two players who end up inside each
 /// other can always walk apart. With nobody else alive, traces are the world's, untouched.
+/// <para>
+/// That lets you through someone on a second push: pressing into them squeezes you, easing off
+/// springs you back wide a little inside them (the spring-back's room check starts inside their body,
+/// so it's passed over), and then nothing stops you. Found by accident, and kept: Matthew likes it
+/// (2026-12-07). Walking into someone off-centre slides you round them, by the corner slide.
+/// </para>
 /// </summary>
 internal sealed class BodyCollision(ICollisionWorld world, List<PlayerState> players) : ICollisionWorld
 {

@@ -179,7 +179,9 @@ from another game's code, and its numbers are tuned by hand on the panel.
       2026-12-07: he tried all five guns with their sounds and effects and kept every default ("the defaults
       were great"), with recoil's top speed at 700.
 - [ ] Matthew: look at step 1 by hand: the stand-ins' blocks, bumping into them, the HUD, and dying (turn on
-      fall damage and drop off something tall). The block and the HUD seen on rene09; the rest not yet.
+      fall damage and drop off something tall). The block and the HUD seen on rene09. Bumping seen
+      2026-12-07: dead centre stops you, off-centre slides you round, and a second push takes you through,
+      which he likes and is kept. Dying from a fall not yet.
 - [x] Steps 2 to 4 of 5a (WORKLOG, 2026-12-07): the gun data and shotgun, then the other four guns and shots
       along the map's tree, then sounds, effects and the damage numbers. Step 2 done 2026-12-07, with the
       damage numbers (one a shot, Matthew, and a panel switch to hide them). Steps 3 and 4 done 2026-12-07.

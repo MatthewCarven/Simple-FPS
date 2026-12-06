@@ -90,6 +90,9 @@ gravity 800, jump 270, step 18, body 32 wide and 56 tall. Our changes:
   you're eased across it and keep your speed.
 - Squeeze: your body narrows a little (starting at 32 down to about 24) when pressed against a wall or
   into a gap, and springs back when there's room.
+- Bodies are solid to each other, but not walls: walk into someone dead centre and you stop, off-centre
+  and you slide round them, and ease off and push again and you go through. Found by accident at 5a and
+  kept (Matthew, 2026-12-07: a good mechanic).
 - Recoil acts as thrust in the air, where there's no friction to eat it, so hopping backwards down a
   hallway while firing is a real escape. This is a wanted trick, and tuning must keep it. Hits push you
   too, so a chaser's shots speed you up while their own recoil slows them. Recoil gets its own top-speed

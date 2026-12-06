@@ -274,6 +274,32 @@ public class HealthTests
         Assert.InRange(gap, 27.5f, 33f);
     }
 
+    /// <summary>
+    /// Pressing into someone squeezes you narrower. Ease off and you spring back wide, a little inside
+    /// them, and a body you're inside never blocks you, so pushing again takes you through. Found by
+    /// accident, and kept: Matthew likes it (2026-12-07). Walking into someone off-centre slides you
+    /// round them instead, by the corner slide.
+    /// </summary>
+    [Fact]
+    public void PressingIntoSomeoneThenPushingAgainTakesYouThrough()
+    {
+        Simulation sim = Sim();
+        sim.AddPlayer(Floor(0));
+        sim.SetStandIns(1);
+        float them = sim.Players[1].Position.X;
+
+        Run(sim, 90, new MoveCommand(0, 0, 1, 0));
+        Assert.True(sim.Players[0].Position.X < them, "the first push stops you");
+        Assert.True(sim.Players[0].HalfWidth < PlayerHull.FullHalfWidth, "pressing squeezes you");
+
+        Run(sim, 90);
+        Assert.Equal(PlayerHull.FullHalfWidth, sim.Players[0].HalfWidth);
+
+        Run(sim, 90, new MoveCommand(0, 0, 1, 0));
+        Assert.True(sim.Players[0].Position.X > them + 100f, "pushing again takes you through");
+        Assert.Equal(them, sim.Players[1].Position.X, 0.01f);
+    }
+
     [Fact]
     public void YouCanStandOnSomeone()
     {
