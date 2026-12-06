@@ -859,3 +859,65 @@ Checked:
 
 Not checked: nobody has seen any of it, not even in a picture: the damage numbers, the HUD's gun and ammo, the
 panel's new rows, or how a shotgun blast feels. No sounds yet (step 4).
+
+## 2026-12-07: milestone 5a, step 3: the other four guns, and shots along the tree
+
+Matthew tried step 2 on rene09 first: the shotgun killed a stand-in, the damage numbers show fine and the shove
+feels good. He likes the damage numbers a lot, the kind of feedback he wished the old game had. Not looked at:
+changing guns, running dry, the panel's rows or the kick.
+
+Asked one round, and he took every recommendation:
+- Kick is a push only: your aim stays where you put it, with no climb.
+- The chaingun fires at once on the trigger and speeds up from there, rather than spinning before its first shot.
+- The slug gun hurts everyone in its line just as hard: full damage to each.
+
+My calls, not asked, all on the panel for Matthew to tune:
+- Double shotgun: 20 pellets of 6, straying up to 8 degrees sideways and 3.5 up or down, 0.9 shots a second, two
+  shells a shot, kick 220, push 12 a pellet. On one shell it won't fire: it clicks and brings up the next gun with
+  ammo, which is the shotgun.
+- Machine gun: 8 a bullet, 2 degrees each way, 10 a second, kick 25, push 20.
+- Chaingun: 6 a bullet, 3 degrees each way, from 8 shots a second up to 30 over a second of holding the trigger,
+  back down over half a second when let go. Changing gun stops it dead. Kick 10, push 15.
+- Slug gun: 100, through everyone up to the first wall, door or glass, one every 1.5 seconds, kick 250, push 400.
+  Slugs don't go through walls.
+
+How it works:
+- **Spinning** is three numbers on `Gun`: `SpinFrom` (shots a second from rest; 0 means it doesn't spin),
+  `SpinUpSeconds` and `SpinDownSeconds`. `PlayerState.Spin` climbs from 0 to 1 while the trigger is held with
+  ammo, falls otherwise, and goes back to 0 on a change of gun. The rate runs from `SpinFrom` to `ShotsPerSecond`
+  with it (`Gun.TicksBetweenShotsAt`). The panel shows all three for guns that spin.
+- **Passing through** is `Gun.PassThrough`: the line goes on to the wall and tallies every body short of it, each
+  hurt once with full damage; its `ShotLine` ends at the wall with `Target` -1.
+- **Shots along the tree**: `ICollisionWorld.TraceLine` traces a line with no size (by default as a point
+  `Trace`). `BspCollision.TraceLine` walks the tree along the line: at each node it keeps the part of the line on
+  each side of the plane, with a unit's margin either way, visits the near side first, and stops once it has a hit
+  nearer than what's left. Each leaf's brushes are clipped by the same code as every other trace. The old way
+  gathered every leaf in the box round the whole line, thousands for a long diagonal shot. `MoverCollision.TraceLine`
+  adds the doors, lifts and trains whose boxes the line crosses (`LineBox.Crosses`), where they are this tick.
+  Line against box for bodies moved to `SimpleFps.Core/Collision/LineBox.cs`. 5b's rounds can use `TraceLine` for
+  anything with no size; anything with size still sweeps with `Trace`.
+- The smoke test fires each built gun once now, not only the one in hand.
+
+Checked:
+- 12 new tests in `GunKindTests`: all five instant-hit guns ready, the double shotgun's wide spread with two shells
+  and one hard kick, it refusing to fire on one shell, the machine gun's ten a second and steady kick, the chaingun
+  firing at once and spinning up to 30 a second, spinning down when let go, a bullet a shot, the slug gun's slow
+  rate and hard kick, a slug going through three in line to the wall and hurting each as hard, shots stopping at a
+  closed door and flying through it open, a lift hit where it is, and a train hit as it goes by.
+- A whole-collection test: over 354 maps and 70,800 lines (three in four are 8192-unit shots from a spawn's eye,
+  one in four short ones from anywhere near), walking the tree stops exactly where the old trace does, on the same
+  face, in 77 ms against 1,412 ms. Like the whole-collection tests already there it runs over every map, the eight
+  originals included: it only checks that two ways of tracing agree, and shapes nothing in the game.
+- 498 tests pass, and neither build has warnings.
+- Headless smoke tests end exactly where master does: `ringbase` speed 209 at <140.03125, 693.5033, -65.69096>,
+  `redpen` speed 103 at <1564.2627, -2463.7998, -375.96875>, `q2pduel1` speed 209 at <-249.76724, -487.52664,
+  480.86456>, `rene09` speed 103 at <533.61646, 827.96875, -240.30211>. Every pellet and bullet of all five guns
+  ends at a wall on all four. A 20-pellet blast takes 0.08 to 0.14 ms and a bullet 0.02 to 0.07; the shotgun,
+  fired first, still shows 2.5 to 3 ms, which is the code warming up on its first shot.
+- Hopping backwards holding the trigger on a flat floor, recoil's 700 top speed: shotgun 180 after 2 s, top after
+  8 s; double shotgun 440 after 2 s; machine gun 500, chaingun 490 and slug gun 500 after 2 s, all at the top by 4 s.
+  So hopping away firing is an escape with every gun; the rapid ones may make it too easy (TODO, for step 4).
+
+Not checked: nobody has seen or felt the four new guns, not even in a picture. The parts of step 2 Matthew didn't
+look at are still unseen. No sounds, tracers or hit marks yet (step 4), so in play a machine gun shows only its
+damage numbers.

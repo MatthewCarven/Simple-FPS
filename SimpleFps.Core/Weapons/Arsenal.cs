@@ -83,7 +83,7 @@ public sealed class Gun
     /// <summary>How far an instant hit reaches, in map units.</summary>
     public float Range { get; init; } = 8192f;
 
-    /// <summary>An instant hit that goes on through people, hitting each, and stops only at the world (step 3).</summary>
+    /// <summary>An instant hit that goes on through people, hitting each just as hard (Matthew, 2026-12-07), and stops only at the world.</summary>
     public bool PassThrough { get; init; }
 
     /// <summary>Health each pellet, bullet or round takes away.</summary>
@@ -101,14 +101,19 @@ public sealed class Gun
     /// <summary>How fast it fires with the trigger held; for a spinning gun, once it's spun up.</summary>
     public float ShotsPerSecond { get; set; } = 1f;
 
-    /// <summary>For a gun that spins up (step 3): how fast it fires from rest, or 0 for a gun that doesn't spin.</summary>
+    /// <summary>
+    /// For a gun that spins up: how fast it fires from rest, or 0 for a gun that doesn't spin. It
+    /// fires at once at this rate and speeds up to <see cref="ShotsPerSecond"/> (Matthew, 2026-12-07).
+    /// </summary>
     public float SpinFrom { get; set; }
 
-    /// <summary>Seconds of firing to spin up from rest to full speed (step 3).</summary>
+    /// <summary>Seconds of holding the trigger to spin up from rest to full speed.</summary>
     public float SpinUpSeconds { get; set; }
 
-    /// <summary>Seconds to spin all the way down once the trigger is let go (step 3).</summary>
+    /// <summary>Seconds to spin all the way down once the trigger is let go, so a short gap keeps most of the speed.</summary>
     public float SpinDownSeconds { get; set; }
+
+    public bool Spins => SpinFrom > 0f;
 
     /// <summary>Speed each shot pushes the shooter back along their aim, up to the recoil top speed.</summary>
     public float Kick { get; set; }
@@ -125,7 +130,14 @@ public sealed class Gun
     public int Ammo { get; internal set; } = -1;
 
     /// <summary>Ticks between shots with the trigger held, which needn't be whole.</summary>
-    public float TicksBetweenShots => GameInfo.TickRate / MathF.Max(ShotsPerSecond, SlowestShotsPerSecond);
+    public float TicksBetweenShots => TicksBetweenShotsAt(1f);
+
+    /// <summary>Ticks between shots for a spinning gun spun up this far, from 0 to 1. The same at any spin for a gun that doesn't spin.</summary>
+    public float TicksBetweenShotsAt(float spin)
+    {
+        float rate = Spins ? SpinFrom + ((ShotsPerSecond - SpinFrom) * Math.Clamp(spin, 0f, 1f)) : ShotsPerSecond;
+        return GameInfo.TickRate / MathF.Max(rate, SlowestShotsPerSecond);
+    }
 }
 
 /// <summary>
@@ -348,6 +360,12 @@ public sealed record GunTunable(
             g => (0, Roomy(g.SpreadHigh, 5), 0.25f)),
         new("shotsPerSecond", "Shots a second", g => g.ShotsPerSecond, (g, v) => g.ShotsPerSecond = MathF.Max(v, Gun.SlowestShotsPerSecond), _ => true,
             g => (0.1f, Roomy(g.ShotsPerSecond, 2), g.ShotsPerSecond > 4 ? 0.5f : 0.05f)),
+        new("spinFrom", "Shots a second from rest", g => g.SpinFrom, (g, v) => g.SpinFrom = MathF.Max(v, 0), g => g.Spins,
+            g => (0.5f, Roomy(g.SpinFrom, 10), 0.5f)),
+        new("spinUpSeconds", "Seconds to spin up", g => g.SpinUpSeconds, (g, v) => g.SpinUpSeconds = MathF.Max(v, 0), g => g.Spins,
+            g => (0, Roomy(g.SpinUpSeconds, 3), 0.05f)),
+        new("spinDownSeconds", "Seconds to spin down", g => g.SpinDownSeconds, (g, v) => g.SpinDownSeconds = MathF.Max(v, 0), g => g.Spins,
+            g => (0, Roomy(g.SpinDownSeconds, 3), 0.05f)),
         new("kick", "Kick (recoil)", g => g.Kick, (g, v) => g.Kick = MathF.Max(v, 0), _ => true,
             g => (0, Roomy(g.Kick, 100), 5)),
         new("push", "Push a hit", g => g.Push, (g, v) => g.Push = MathF.Max(v, 0), _ => true,

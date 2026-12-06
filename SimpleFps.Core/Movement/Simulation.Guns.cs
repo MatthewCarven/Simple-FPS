@@ -64,6 +64,7 @@ public sealed partial class Simulation
         s.NextGun = -1;
         s.GunReady = 0f;
         s.RaiseTicks = 0;
+        s.Spin = 0f;
     }
 
     /// <summary>
@@ -85,6 +86,7 @@ public sealed partial class Simulation
             s.Gun = s.NextGun;
             s.NextGun = -1;
             s.RaiseTicks = RaiseTicks;
+            s.Spin = 0f;
         }
 
         bool raising = s.RaiseTicks > 0;
@@ -93,10 +95,21 @@ public sealed partial class Simulation
             s.RaiseTicks--;
         }
 
-        // Ready means the next shot falls due within this tick; what's left of a tick carries over.
-        if (cmd.Attack && !s.HoldFire && !raising && s.GunReady < 1f && s.Gun >= 0)
+        Gun? held = s.Gun >= 0 ? Arsenal.Guns[s.Gun] : null;
+        bool trigger = cmd.Attack && !s.HoldFire && !raising && held is not null;
+        if (held is { Spins: true })
         {
-            Gun gun = Arsenal.Guns[s.Gun];
+            // A spinning gun spins up while the trigger is held with ammo to fire, and down otherwise.
+            bool spinning = trigger && HasAmmo(s, held);
+            float seconds = spinning ? held.SpinUpSeconds : held.SpinDownSeconds;
+            float step = seconds > 0f ? 1f / (seconds * GameInfo.TickRate) : 1f;
+            s.Spin = Math.Clamp(s.Spin + (spinning ? step : -step), 0f, 1f);
+        }
+
+        // Ready means the next shot falls due within this tick; what's left of a tick carries over.
+        if (trigger && s.GunReady < 1f)
+        {
+            Gun gun = held!;
             if (HasAmmo(s, gun))
             {
                 if (gun.Ammo >= 0 && !Settings.EndlessAmmo)
@@ -105,7 +118,7 @@ public sealed partial class Simulation
                 }
 
                 Fire(i, ref s, gun, cmd);
-                s.GunReady += gun.TicksBetweenShots;
+                s.GunReady += gun.TicksBetweenShotsAt(s.Spin);
             }
             else
             {
@@ -197,8 +210,9 @@ public sealed partial class Simulation
     /// <summary>
     /// Pellets or a bullet from the eye, each straying in an oval around the aim by the
     /// simulation's own dice, so a server and its clients agree. Each stops at the nearest wall,
-    /// door or body. Everyone hit is hurt once for the whole shot, with every pellet's damage and
-    /// push added up, so a shotgun blast is one cry and one damage number (Matthew, 2026-12-07).
+    /// door or body, or for a gun that passes through people, goes on through every body to the
+    /// wall. Everyone hit is hurt once for the whole shot, with every pellet's damage and push added
+    /// up, so a shotgun blast is one cry and one damage number (Matthew, 2026-12-07).
     /// </summary>
     private void FireInstant(int shooter, in PlayerState s, Gun gun, in MoveCommand cmd)
     {
@@ -218,15 +232,7 @@ public sealed partial class Simulation
             float turn = NextFraction();
             float @out = NextFraction();
             Vector3 line = InstantHit.Stray(forward, right, up, gun.SpreadWide, gun.SpreadHigh, turn, @out);
-            ShotLine shot = TraceShot(shooter, gun.Index, eye, line, gun.Range);
-            _shots.Add(shot);
-            if (shot.Target >= 0)
-            {
-                ref HitTally hits = ref _tally[shot.Target];
-                hits.Count++;
-                hits.Ways += line;
-                hits.Points += shot.To;
-            }
+            _shots.Add(TraceShot(shooter, gun, eye, line));
         }
 
         for (int target = 0; target < _players.Count; target++)
@@ -243,33 +249,53 @@ public sealed partial class Simulation
     }
 
     /// <summary>
-    /// One line from <paramref name="from"/>: it stops at the world and its moving things, or at the
-    /// nearest body other than the shooter's. The dead are hit too, so bodies get knocked about.
+    /// One line from <paramref name="from"/>, walked along the map's tree: it stops at the world and
+    /// its moving things, or at the nearest body other than the shooter's, which goes in the tally.
+    /// A gun that passes through people tallies every body short of the wall instead. The dead are
+    /// hit too, so bodies get knocked about.
     /// </summary>
-    private ShotLine TraceShot(int shooter, int gun, Vector3 from, Vector3 line, float range)
+    private ShotLine TraceShot(int shooter, Gun gun, Vector3 from, Vector3 line)
     {
-        TraceResult wall = _shotWorld.Trace(from, from + (line * range), Vector3.Zero, Vector3.Zero, ShotSolid);
-        float reach = wall.Fraction * range;
+        TraceResult wall = _shotWorld.TraceLine(from, from + (line * gun.Range), ShotSolid);
+        float reach = wall.Fraction * gun.Range;
         int target = -1;
         Vector3 normal = wall.Normal;
+        Vector3 struck = default;
         for (int j = 0; j < _players.Count; j++)
         {
-            if (j == shooter)
+            PlayerState other = _players[j];
+            if (j == shooter || !LineBox.Meets(from, line, reach, other.Position + other.Mins, other.Position + other.Maxs, out float distance, out Vector3 face))
             {
                 continue;
             }
 
-            PlayerState other = _players[j];
-            if (InstantHit.LineMeetsBox(from, line, reach, other.Position + other.Mins, other.Position + other.Maxs, out float distance, out Vector3 face))
+            if (gun.PassThrough)
             {
-                reach = distance;
-                target = j;
-                normal = face;
+                Tally(j, line, from + (line * distance));
+                continue;
             }
+
+            reach = distance;
+            target = j;
+            normal = face;
+            struck = from + (line * distance);
+        }
+
+        if (target >= 0)
+        {
+            Tally(target, line, struck);
         }
 
         bool hitWall = target < 0 && wall.Hit;
-        return new ShotLine(shooter, gun, from, from + (line * reach), target, hitWall, normal, hitWall ? wall.Surface : default, hitWall ? wall.Model : 0);
+        return new ShotLine(shooter, gun.Index, from, from + (line * reach), target, hitWall, normal, hitWall ? wall.Surface : default, hitWall ? wall.Model : 0);
+    }
+
+    private void Tally(int target, Vector3 line, Vector3 point)
+    {
+        ref HitTally hits = ref _tally[target];
+        hits.Count++;
+        hits.Ways += line;
+        hits.Points += point;
     }
 
     /// <summary>A die from 0 up to 1, from the simulation's own dice.</summary>

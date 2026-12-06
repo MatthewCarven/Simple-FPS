@@ -30,17 +30,17 @@
     },
     {
       "id": "doubleshotgun", "name": "Double shotgun", "slot": 3, "spot": "weapon_supershotgun", "ammo": "shells", "ammoPerShot": 2, "pickupAmmo": 10,
-      "behaviour": "instant", "ready": false,
+      "behaviour": "instant", "ready": true,
       "pellets": 20, "damage": 6, "spreadWide": 8, "spreadHigh": 3.5, "shotsPerSecond": 0.9, "kick": 220, "push": 12
     },
     {
       "id": "machinegun", "name": "Machine gun", "slot": 4, "spot": "weapon_machinegun", "ammo": "bullets", "pickupAmmo": 50,
-      "behaviour": "instant", "ready": false,
+      "behaviour": "instant", "ready": true,
       "damage": 8, "spreadWide": 2, "spreadHigh": 2, "shotsPerSecond": 10, "kick": 25, "push": 20
     },
     {
       "id": "chaingun", "name": "Chaingun", "slot": 5, "spot": "weapon_chaingun", "ammo": "bullets", "pickupAmmo": 50,
-      "behaviour": "instant", "ready": false,
+      "behaviour": "instant", "ready": true,
       "damage": 6, "spreadWide": 3, "spreadHigh": 3, "shotsPerSecond": 30, "spinFrom": 8, "spinUpSeconds": 1, "spinDownSeconds": 0.5,
       "kick": 10, "push": 15
     },
@@ -61,7 +61,7 @@
     },
     {
       "id": "sluggun", "name": "Slug gun", "slot": 9, "spot": "weapon_railgun", "ammo": "slugs", "pickupAmmo": 10,
-      "behaviour": "instant", "ready": false,
+      "behaviour": "instant", "ready": true,
       "damage": 100, "passThrough": true, "shotsPerSecond": 0.67, "kick": 250, "push": 400
     },
     {

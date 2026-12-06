@@ -146,9 +146,9 @@ from another game's code, and its numbers are tuned by hand on the panel.
       about, and they die and respawn. They're ordinary players with no input, so bots can take them over at
       milestone 6. Drawn as a plain shape until models arrive. Done (step 1): 4 at the nearest free spots, a
       slider to 8, back by themselves after 3 seconds, and bodies are solid to each other (Matthew).
-- [ ] Guns as data files. All ten are declared here with their six kinds of ammo, so 5b and 5c share one
-      list. Built here: shotgun, double shotgun, machine gun, chaingun and slug gun. The file is done
-      (step 2, `SimpleFps.Core/Weapons/arsenal.json`), and the shotgun is built; the other four are step 3.
+- [x] Guns as data files. All ten are declared here with their six kinds of ammo, so 5b and 5c share one
+      list. Built here: shotgun, double shotgun, machine gun, chaingun and slug gun. Done: the file (step 2,
+      `SimpleFps.Core/Weapons/arsenal.json`), the shotgun (step 2) and the other four (step 3).
 - [x] Recoil pushes the shooter and hits push the target. Replaces the test gun on left mouse. Done (step 2):
       recoil goes straight back along your aim, so shooting down mid-air lifts you (Matthew).
 - [x] Ammo for every gun but the sidearm, which never runs out (Matthew). Until 5c's pickups you spawn
@@ -158,8 +158,10 @@ from another game's code, and its numbers are tuned by hand on the panel.
 - [x] Switching guns: number keys and the mouse wheel. Done (step 2): a change waits for the last shot to
       recover, then the gun takes a quarter second to come up, greyed on the HUD (Matthew). Wheel up goes
       up the number keys.
-- [ ] Long shots walk the map's tree along the line (moved from Later), and hit moving things and players.
-      The current search uses a box around the whole trace, which is slow across a big map.
+- [x] Long shots walk the map's tree along the line (moved from Later), and hit moving things and players.
+      The current search uses a box around the whole trace, which is slow across a big map. Done (step 3):
+      `BspCollision.TraceLine`, the same answers as the box search on every map, about 18 times faster.
+      Doors, lifts and trains are hit where they are that tick.
 - [ ] What a shot looks like: tracers, hit marks, the slug's trail, and a small light at the muzzle.
 - [x] A plain HUD: health, armour, ammo and a crosshair. Health, armour and the crosshair done (step 1);
       the gun and its ammo at the bottom right (step 2).
@@ -172,10 +174,15 @@ from another game's code, and its numbers are tuned by hand on the panel.
       fall damage and drop off something tall). The block and the HUD seen on rene09; the rest not yet.
 - [ ] Steps 2 to 4 of 5a (WORKLOG, 2026-12-07): the gun data and shotgun, then the other four guns and shots
       along the map's tree, then sounds, effects and the damage numbers. Step 2 done 2026-12-07, with the
-      damage numbers (one a shot, Matthew, and a panel switch to hide them).
+      damage numbers (one a shot, Matthew, and a panel switch to hide them). Step 3 done 2026-12-07.
 - [ ] Matthew: try step 2 by hand: the shotgun at a stand-in (the number, the shove, the kick), the HUD's
       gun and ammo, changing guns, running dry (untick endless ammo and fire 100 shells), and the panel's
-      Shotgun rows. None of it has been seen yet, not even in a picture.
+      Shotgun rows. Seen on rene09 2026-12-07: the shotgun kills a stand-in, the damage numbers look right
+      and the shove feels good. Not yet: changing guns, running dry, the panel's rows and the kick.
+- [ ] Matthew: try step 3 by hand: the double shotgun (3), machine gun (4), chaingun (5, spinning up while
+      held) and slug gun (9, through a line of stand-ins). Nobody has seen or felt them yet.
+- [ ] Tune how much the rapid guns' kick adds to a backwards hop: the machine gun and chaingun add about 250
+      a second, reaching the 700 top speed in under 4 seconds, against the shotgun's 8 (step 4, by hand).
 
 5b, flying rounds and blasts (after 5a, beside 5c):
 - [ ] Sidearm, pulse gun, grenade launcher, rocket launcher and big blast.

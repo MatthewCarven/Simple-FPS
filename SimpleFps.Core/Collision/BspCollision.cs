@@ -14,6 +14,12 @@ public sealed class BspCollision : ICollisionWorld, IBrushModels
     /// <summary>Widens the tree search a touch, so a box that only just reaches a plane still counts.</summary>
     private const float SearchMargin = 1f;
 
+    /// <summary>
+    /// A line this close to a plane, either side, counts as on both sides of it, so one grazing a
+    /// plane still finds the brushes just beyond, whatever the rounding.
+    /// </summary>
+    private const float LineMargin = 1f;
+
     private readonly BspPlane[] _planes;
     private readonly BspNode[] _nodes;
     private readonly BspLeaf[] _leaves;
@@ -80,6 +86,21 @@ public sealed class BspCollision : ICollisionWorld, IBrushModels
     {
         TraceResult result = TraceFrom(_models[model].HeadNode, start, end, mins, maxs, mask);
         result.Model = model;
+        return result;
+    }
+
+    /// <summary>
+    /// Walks the world's tree along the line, visiting only the leaves it passes through, nearest
+    /// first, and stops going further once something nearer has been hit. A long shot across a big
+    /// map touches a few dozen leaves this way, where a sweep's search takes in every brush in the
+    /// box around the whole line.
+    /// </summary>
+    public TraceResult TraceLine(Vector3 start, Vector3 end, Contents mask)
+    {
+        var result = new TraceResult { Fraction = 1f };
+        _stamp++;
+        WalkLine(_root, 0f, 1f, start, end, new LineQuery(start, end, mask), ref result);
+        BrushClipper.Finish(ref result, start, end);
         return result;
     }
 
@@ -164,6 +185,84 @@ public sealed class BspCollision : ICollisionWorld, IBrushModels
         return result;
     }
 
+    /// <summary>
+    /// Visits the part of the line from <paramref name="a"/> to <paramref name="b"/>, which is the
+    /// stretch from <paramref name="from"/> to <paramref name="to"/> of the whole line, below
+    /// <paramref name="node"/>. Each brush met is clipped against the whole line, so the answer is
+    /// exactly a sweep's; the walk only decides which brushes are worth clipping.
+    /// </summary>
+    private void WalkLine(int node, float from, float to, Vector3 a, Vector3 b, in LineQuery line, ref TraceResult result)
+    {
+        while (true)
+        {
+            // Something was hit before this stretch begins, so nothing in it can be nearer.
+            if (result.Fraction < from)
+            {
+                return;
+            }
+
+            if (node < 0)
+            {
+                ClipLeaf(-1 - node, line.Start, line.End, Vector3.Zero, Vector3.Zero, line.Mask, ref result);
+                return;
+            }
+
+            ref readonly BspNode current = ref _nodes[node];
+            ref readonly BspPlane plane = ref _planes[current.PlaneIndex];
+            float atA = Vector3.Dot(plane.Normal, a) - plane.Distance;
+            float atB = Vector3.Dot(plane.Normal, b) - plane.Distance;
+            float margin = LineMargin * (MathF.Abs(plane.Normal.X) + MathF.Abs(plane.Normal.Y) + MathF.Abs(plane.Normal.Z));
+            if (atA >= margin && atB >= margin)
+            {
+                node = current.FrontChild;
+                continue;
+            }
+
+            if (atA <= -margin && atB <= -margin)
+            {
+                node = current.BackChild;
+                continue;
+            }
+
+            // The stretch reaches both sides. Each side gets the part of it within the margin of
+            // that side, and the side it starts on goes first, so a hit there can spare the other.
+            (float frontFrom, float frontTo) = Within(atA, atB - atA, -margin, above: true);
+            (float backFrom, float backTo) = Within(atA, atB - atA, margin, above: false);
+            bool startsFront = atA >= 0f;
+            Visit(startsFront ? current.FrontChild : current.BackChild, startsFront ? frontFrom : backFrom, startsFront ? frontTo : backTo, from, to, a, b, line, ref result);
+            Visit(startsFront ? current.BackChild : current.FrontChild, startsFront ? backFrom : frontFrom, startsFront ? backTo : frontTo, from, to, a, b, line, ref result);
+            return;
+        }
+    }
+
+    /// <summary>Walks the piece from <paramref name="lo"/> to <paramref name="hi"/> of the stretch, if there is one.</summary>
+    private void Visit(int node, float lo, float hi, float from, float to, Vector3 a, Vector3 b, in LineQuery line, ref TraceResult result)
+    {
+        if (lo <= hi)
+        {
+            WalkLine(node, from + ((to - from) * lo), from + ((to - from) * hi), Vector3.Lerp(a, b, lo), Vector3.Lerp(a, b, hi), line, ref result);
+        }
+    }
+
+    /// <summary>
+    /// The piece of a stretch, from 0 to 1 along it, where the distance from a plane, which goes
+    /// from <paramref name="start"/> and changes by <paramref name="change"/> along the stretch,
+    /// stays above <paramref name="bound"/> (or below it). Empty when the first is after the second.
+    /// </summary>
+    private static (float From, float To) Within(float start, float change, float bound, bool above)
+    {
+        if (MathF.Abs(change) < 1e-9f)
+        {
+            return (above ? start >= bound : start <= bound) ? (0f, 1f) : (1f, 0f);
+        }
+
+        float crossing = (bound - start) / change;
+        bool rising = change > 0f;
+        return above == rising
+            ? (MathF.Max(crossing, 0f), 1f)
+            : (0f, MathF.Min(crossing, 1f));
+    }
+
     private Contents PointContentsFrom(int headNode, Vector3 point)
     {
         int node = headNode;
@@ -176,6 +275,9 @@ public sealed class BspCollision : ICollisionWorld, IBrushModels
 
         return (Contents)_leaves[-1 - node].Contents;
     }
+
+    /// <summary>The whole line being traced, carried down the walk.</summary>
+    private readonly record struct LineQuery(Vector3 Start, Vector3 End, Contents Mask);
 
     private void ClipLeaf(int leaf, Vector3 start, Vector3 end, Vector3 mins, Vector3 maxs, Contents mask, ref TraceResult result)
     {

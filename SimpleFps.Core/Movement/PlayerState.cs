@@ -141,6 +141,9 @@ public struct PlayerState
     /// <summary>Ticks left of bringing up a gun just changed to, during which it can't fire.</summary>
     public int RaiseTicks;
 
+    /// <summary>How far a spinning gun in hand has spun up, from 0 at rest to 1 at full speed.</summary>
+    public float Spin;
+
     /// <summary>Guns carried, one bit for each place in the arsenal.</summary>
     public int GunsHeld;
 

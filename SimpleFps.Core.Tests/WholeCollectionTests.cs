@@ -375,6 +375,77 @@ public class WholeCollectionTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>
+    /// Shots walk the tree along their line (BspCollision.TraceLine) instead of gathering every
+    /// leaf in the box round the whole line; they must stop at exactly the same place.
+    /// </summary>
+    [Fact]
+    public void ShotsWalkingTheTreeStopWhereTheFullTraceStops()
+    {
+        string? maps = FindMaps();
+        if (maps is null)
+        {
+            output.WriteLine("No content folder, so nothing was checked.");
+            return;
+        }
+
+        const int linesPerMap = 200;
+        const float range = 8192f;
+        var random = new Random(777);
+        var mismatches = new List<string>();
+        int mapCount = 0, hits = 0, total = 0, otherFace = 0;
+        var walkTime = new System.Diagnostics.Stopwatch();
+        var fullTime = new System.Diagnostics.Stopwatch();
+
+        foreach ((string name, Q2Bsp bsp) in DeathmatchMaps(maps))
+        {
+            mapCount++;
+            var world = new BspCollision(bsp);
+            Vector3[] spawns = bsp.Entities
+                .Where(e => e.ClassName == "info_player_deathmatch")
+                .Select(e => e.GetVector("origin"))
+                .OfType<Vector3>()
+                .ToArray();
+
+            for (int i = 0; i < linesPerMap && spawns.Length > 0; i++)
+            {
+                // Mostly long shots from a standing eye, as guns fire them; some short ones from anywhere near.
+                Vector3 spawn = spawns[random.Next(spawns.Length)];
+                bool shot = i % 4 != 0;
+                Vector3 start = shot ? spawn + new Vector3(0, 0, 22) : spawn + Scatter(random, 300f);
+                Vector3 end = shot ? start + (Vector3.Normalize(Scatter(random, 1f) + new Vector3(0, 0, 1e-3f)) * range) : start + Scatter(random, 500f);
+
+                walkTime.Start();
+                TraceResult walk = world.TraceLine(start, end, Simulation.ShotSolid);
+                walkTime.Stop();
+                fullTime.Start();
+                TraceResult full = world.Trace(start, end, Vector3.Zero, Vector3.Zero, Simulation.ShotSolid);
+                fullTime.Stop();
+
+                total++;
+                hits += full.Hit ? 1 : 0;
+                bool fromOpenSpace = !full.StartSolid;
+                if (walk.StartSolid != full.StartSolid
+                    || walk.AllSolid != full.AllSolid
+                    || (fromOpenSpace && MathF.Abs(walk.Fraction - full.Fraction) > 1e-5f))
+                {
+                    mismatches.Add($"{name}: {start} to {end}: walk {walk.Fraction} vs full {full.Fraction}, solid {walk.StartSolid} vs {full.StartSolid}");
+                }
+                else if (fromOpenSpace && full.Hit && Vector3.Distance(walk.Normal, full.Normal) > 1e-4f)
+                {
+                    // Two faces met at the same spot, a corner or edge: either is a fair answer.
+                    otherFace++;
+                }
+            }
+        }
+
+        output.WriteLine($"{mapCount} maps, {total:N0} lines, {hits:N0} hit something, {mismatches.Count} mismatches, {otherFace} hit the other face of an edge");
+        output.WriteLine($"walking the tree took {walkTime.Elapsed.TotalMilliseconds:F1} ms, the full trace {fullTime.Elapsed.TotalMilliseconds:F1} ms");
+        Assert.True(mismatches.Count == 0, string.Join('\n', mismatches.Take(10)));
+        Assert.True(otherFace <= total / 100, $"{otherFace} of {total} lines hit a different face");
+        Assert.True(hits > total / 2, $"Only {hits} of {total} lines hit anything, so this proved little.");
+    }
+
     private static Vector3 Scatter(Random random, float size) => new(
         (float)(random.NextDouble() * 2 - 1) * size,
         (float)(random.NextDouble() * 2 - 1) * size,

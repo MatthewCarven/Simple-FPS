@@ -41,6 +41,34 @@ internal sealed class MoverCollision(ICollisionWorld world, IBrushModels models,
         return best;
     }
 
+    /// <summary>
+    /// A line, such as a shot: the world's walk along it, then each brush object the line passes
+    /// through, wherever it is now, so a shot stops at a closed door but flies through an open one.
+    /// </summary>
+    public TraceResult TraceLine(Vector3 start, Vector3 end, Contents mask)
+    {
+        TraceResult best = world.TraceLine(start, end, mask);
+        var reach = new Vector3(Box.Reach);
+        bool changed = false;
+        foreach (BrushObject b in brushes)
+        {
+            if (!b.Present || (b.Contents & mask) == 0 || !LineBox.Crosses(start, end, b.WorldBounds.Min - reach, b.WorldBounds.Max + reach))
+            {
+                continue;
+            }
+
+            Merge(ref best, b.Trace(models, start, end, Vector3.Zero, Vector3.Zero, mask));
+            changed = true;
+        }
+
+        if (changed)
+        {
+            best.End = best.Fraction >= 1f ? end : Vector3.Lerp(start, end, best.Fraction);
+        }
+
+        return best;
+    }
+
     /// <summary>Sweeps against just one brush model, wherever it is now.</summary>
     public TraceResult TraceOne(BrushObject b, Vector3 start, Vector3 end, Vector3 mins, Vector3 maxs, Contents mask)
     {

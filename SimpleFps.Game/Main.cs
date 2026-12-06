@@ -599,25 +599,34 @@ public partial class Main : Node
     }
 
     /// <summary>
-    /// Fires the gun in hand once from the spawn, level, the way the spawn faces, in a simulation of
-    /// its own, so the hop above is untouched. Every pellet should end at the map's walls.
+    /// Fires each built gun once from the spawn, level, the way the spawn faces, each in a
+    /// simulation of its own, so the hop above is untouched. Every pellet should end at the map's walls.
     /// </summary>
     private bool CheckGuns()
     {
-        var world = new BspCollision(_map!.Collision);
-        var sim = new Simulation(world, _settings, MapObjects.Spawn(_map, world), _arsenal) { SpawnSpots = SpawnSpot.Read(_map.Entities) };
-        SpawnSpot start = sim.SpawnSpots.Count > 0 ? sim.SpawnSpots[0] : new SpawnSpot(_spawn, 0f);
-        sim.AddPlayer(start.Origin, start.Yaw);
-        sim.Tick([new MoveCommand(start.Yaw, 0, 0, 0)]);
+        bool fired = true;
+        foreach (Gun gun in _arsenal.Guns.Where(g => g.Ready))
+        {
+            var world = new BspCollision(_map!.Collision);
+            var sim = new Simulation(world, _settings, MapObjects.Spawn(_map, world), _arsenal) { SpawnSpots = SpawnSpot.Read(_map.Entities) };
+            SpawnSpot start = sim.SpawnSpots.Count > 0 ? sim.SpawnSpots[0] : new SpawnSpot(_spawn, 0f);
+            sim.AddPlayer(start.Origin, start.Yaw);
+            for (int i = 0; i <= Simulation.RaiseTicks; i++)
+            {
+                sim.Tick([new MoveCommand(start.Yaw, 0, 0, 0, Pick: i == 0 ? gun.Slot : 0)]);
+            }
 
-        ulong started = Time.GetTicksUsec();
-        sim.Tick([new MoveCommand(start.Yaw, 0, 0, 0, Attack: true)]);
-        ulong taken = Time.GetTicksUsec() - started;
-        PlayerState s = sim.Players[0];
-        string gun = s.Gun >= 0 ? sim.Arsenal.Guns[s.Gun].Name : "no gun";
-        int walls = sim.Shots.Count(l => l.HitWall);
-        GD.Print($"guns: {gun} fired {sim.Shots.Count} lines, {walls} ended at a wall, longest {sim.Shots.Select(l => SysVector3.Distance(l.From, l.To)).DefaultIfEmpty(0).Max():F0} units, tick took {taken / 1000.0:F2} ms");
-        return sim.Shots.Count > 0;
+            ulong started = Time.GetTicksUsec();
+            sim.Tick([new MoveCommand(start.Yaw, 0, 0, 0, Attack: true)]);
+            ulong taken = Time.GetTicksUsec() - started;
+            PlayerState s = sim.Players[0];
+            string held = s.Gun >= 0 ? sim.Arsenal.Guns[s.Gun].Name : "no gun";
+            int walls = sim.Shots.Count(l => l.HitWall);
+            GD.Print($"guns: {held} fired {sim.Shots.Count} lines, {walls} ended at a wall, longest {sim.Shots.Select(l => SysVector3.Distance(l.From, l.To)).DefaultIfEmpty(0).Max():F0} units, tick took {taken / 1000.0:F2} ms");
+            fired &= sim.Shots.Count > 0 && s.Gun == gun.Index;
+        }
+
+        return fired;
     }
 
     /// <summary>Listens from the spawn, and plays one sound through the simulation's events, which needs no window or speakers.</summary>

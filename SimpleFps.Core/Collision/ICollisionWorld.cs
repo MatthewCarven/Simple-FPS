@@ -46,6 +46,13 @@ public interface ICollisionWorld
     /// </summary>
     TraceResult Trace(Vector3 start, Vector3 end, Vector3 mins, Vector3 maxs, Contents mask);
 
+    /// <summary>
+    /// Traces a line: a point swept from start to end, as a shot is. The same answer as
+    /// <see cref="Trace"/> with no box, but a world with a tree walks it along the line, which is
+    /// far quicker for a long line than searching a box around the whole of it.
+    /// </summary>
+    TraceResult TraceLine(Vector3 start, Vector3 end, Contents mask) => Trace(start, end, Vector3.Zero, Vector3.Zero, mask);
+
     Contents PointContents(Vector3 point);
 }
 
