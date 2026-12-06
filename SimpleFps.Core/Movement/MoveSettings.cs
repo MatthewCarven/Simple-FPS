@@ -59,11 +59,8 @@ public sealed class MoveSettings
     /// <summary>Recoil can't push you past this speed in the direction it's pushing.</summary>
     public float RecoilTopSpeed { get; set; } = 700f;
 
-    /// <summary>Speed one shot of the test gun adds, until real weapons arrive.</summary>
-    public float TestRecoilKick { get; set; } = 40f;
-
-    /// <summary>Ticks between shots of the test gun.</summary>
-    public float TestFireTicks { get; set; } = 6f;
+    /// <summary>Guns never use up ammo, for testing. Off: ammo counts (5a).</summary>
+    public bool EndlessAmmo { get; set; }
 
     /// <summary>Landing hard hurts. Off to start (my call at milestone 5's planning, not asked).</summary>
     public bool FallDamage { get; set; }
@@ -102,9 +99,7 @@ public sealed class MoveSettings
         new("Wall grace", "Corner slide speed", s => s.CornerSlideSpeed, (s, v) => s.CornerSlideSpeed = v, 50, 900, 10),
         new("Wall grace", "Squeeze amount", s => s.SqueezeAmount, (s, v) => s.SqueezeAmount = v, 0, 10, 0.5f),
         new("Wall grace", "Squeeze speed", s => s.SqueezeSpeed, (s, v) => s.SqueezeSpeed = v, 10, 300, 5),
-        new("Recoil test (left mouse)", "Kick per shot", s => s.TestRecoilKick, (s, v) => s.TestRecoilKick = v, 0, 200, 5),
-        new("Recoil test (left mouse)", "Ticks between shots", s => s.TestFireTicks, (s, v) => s.TestFireTicks = v, 1, 30, 1),
-        new("Recoil test (left mouse)", "Recoil top speed", s => s.RecoilTopSpeed, (s, v) => s.RecoilTopSpeed = v, 100, 2000, 25),
+        new("Guns", "Recoil top speed", s => s.RecoilTopSpeed, (s, v) => s.RecoilTopSpeed = v, 100, 2000, 25),
         new("Play", "Stand-ins", s => s.StandIns, (s, v) => s.StandIns = v, 0, Combat.Vitals.MaxStandIns, 1),
         new("Running", "Run speed", s => s.RunSpeed, (s, v) => s.RunSpeed = v, 100, 600, 10),
         new("Running", "Acceleration", s => s.Accelerate, (s, v) => s.Accelerate = v, 1, 30, 0.5f),

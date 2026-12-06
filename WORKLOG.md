@@ -785,3 +785,77 @@ still on left mouse and hurts nobody, so the only way to die by hand is a fall w
 
 Matthew's first look, the same day: on `rene09` a stand-in shows as the orange block with its dark band, and
 the HUD's health, armour and crosshair show. Bumping into one, standing on one and dying are still to be looked at.
+
+## 2026-12-07: milestone 5a, step 2: the gun data and the shotgun
+
+Built in a fresh session (`claude/5a-guns-a65c7f`, on top of step 1). Asked Matthew one round first, and he took
+every recommendation:
+- Pellets scatter randomly each shot, inside a tight oval, bunched towards the middle, from the simulation's own
+  seeded dice.
+- Recoil goes straight back along your aim, so shooting the floor mid-air lifts you and shooting up pushes you down.
+- Changing guns waits for the last shot to recover, then the new gun takes a quarter second to come up, greyed on
+  the HUD meanwhile. So two slow guns can't be fired back to back.
+- One damage number a shot: a shotgun blast shows as one "48", not twelve "4"s.
+
+My calls, not asked: number keys follow the era's layout (1 sidearm, 2 shotgun, 3 double shotgun, 4 machine gun,
+5 chaingun, 6 grenade launcher, 7 rocket launcher, 8 pulse gun, 9 slug gun, 0 big blast), and wheel up goes up
+them. Running dry clicks and brings up the next gun up the keys with ammo; with none, it clicks every half second
+while held. Shots hit the dead too, so bodies get knocked about, with no damage. You come back holding the
+lowest-numbered gun with full ammo. Ammo doesn't count down with endless ammo on, and the HUD says "endless".
+No falloff with distance: a shotgun weakens at range only because its pellets spread.
+
+How it works:
+- **The arsenal file** is `SimpleFps.Core/Weapons/arsenal.json`, built into Core, read by `Arsenal.Load()`. It
+  declares the six kinds of ammo (each with its map spot, most carried, starting and pickup amounts) and all ten
+  guns (slot, map spot, ammo and rounds a shot, ammo on pickup, behaviour, and numbers). A gun with `"ready":
+  false` is declared only: nobody holds it. Each session building a gun sets it ready. Unknown keys in the file
+  are refused, so a typo can't hide. The panel's numbers are saved to `user://guns.json` (`TuningToJson`,
+  `ApplyTuning`), so the file stays the defaults; step 4 copies Matthew's tuned numbers into it.
+- **Where a new gun behaviour plugs in** (5b): `Simulation.Fire` in `SimpleFps.Core/Movement/Simulation.Guns.cs`
+  switches on `Gun.Behaviour` (`Instant` now; `Bolt`, `Grenade`, `Rocket` and `Ball` are declared for 5b). Add a
+  case that starts the round, set the gun ready in the file, and everything else is shared: the trigger and rate,
+  ammo, changing guns, the kick (`PlayerMove.AddKick` along `-cmd.Look`, up to `RecoilTopSpeed`), and the `Fired`
+  event. Hurt anyone through `Simulation.Hurt` with the gun's `Index` in `Damage.Gun`. New numbers a behaviour
+  needs go on `Gun` (the file refuses keys `Gun` doesn't have), and panel sliders for them in `GunTunable.All`.
+- **A player's arms** are on `PlayerState`: `Gun`, `NextGun`, `GunReady` (ticks until it can fire, fractions
+  carried so a rate of 24 a second is exactly 24), `RaiseTicks`, `GunsHeld` (a bit a gun) and `Ammo` (an inline
+  array, so the state stays a plain value), plus `HoldFire`, which keeps the click that brought you back from
+  firing until it's let go. `MoveCommand` has `Pick` (number key, 0 for none) and `Cycle` (wheel).
+- **Instant hits** trace from the eye: the world and its moving things (`Simulation.ShotSolid`: solid and glass,
+  not player clip or water), then every body but the shooter's as a box. Each pellet stops at the nearest. Every
+  target is hurt once for the whole shot with each pellet's damage and push added up, shoved along the average
+  of the lines that hit it. `Simulation.Shots` lists every line traced this tick (`ShotLine`: from, to, who or
+  what it hit, the surface), ready for step 4's tracers and hit marks. `GameEvent` has `Fired` and `Empty` (a
+  click), and `Gun` on every event.
+- **The game**: number keys and the wheel in `LocalPlayer`; the HUD's ammo (large) and gun name at the bottom
+  right, red when there's not enough for a shot; `DamageNumbers` floats each hit up from where it struck, the same
+  size on screen at any distance and seen through walls, red for the killing shot, hidden by "Show damage numbers"
+  on the panel (`PlayerOptions.DamageNumbers`, the player's own). The panel has "Endless ammo" and each built gun's
+  damage a hit, pellets, spread both ways, shots a second, kick and push. The test gun is gone: its two settings,
+  `AttackCooldown` and `FireTestGun`. An old `tuning.json` that still has them loads fine.
+
+Starting numbers, mine, for Matthew to tune: shotgun 12 pellets of 4 damage, spread 4 degrees sideways and 3 up
+or down, one shot a second, kick 90, push 12 a pellet. Ammo: shells 100, bullets 200, grenades 50, rockets 50,
+cells 200, slugs 50, all also the starting amounts. The other nine guns have numbers too, declared, not used yet.
+
+Checked:
+- 36 new tests in `GunTests`: all ten guns and six kinds load, each of the nine map weapon spots names exactly one
+  gun, 5b's guns aren't ready, every ready gun fires, bad arsenal files are refused, the panel's numbers save and
+  come back, spawning armed, a number key's quarter second, a change waiting for the shot to recover, the wheel
+  going round (stepping over guns not built or out of ammo), calling off a change, the rate held, a rate of 2.5
+  ticks averaging out exactly, a rested gun banking nothing, ammo running out and clicking, running dry bringing
+  up the next gun, endless ammo, the respawn click not firing, coming back refilled, a blast hurting once and
+  shoving, pellets inside the oval and bunched to the middle, the same shots from the same commands, walls
+  stopping shots, a body shielding one behind, the dead knocked about, the kick straight back, shooting down
+  lifting you, and the recoil top speed. The two recoil tests that used the test gun use the shotgun now.
+  485 tests pass, and the build has no warnings.
+- Headless smoke tests end exactly where they did on master: `ringbase` speed 209 at <140.03125, 693.5033,
+  -65.69096>, `redpen` speed 103 at <1564.2627, -2463.7998, -375.96875>, `q2pduel1` speed 209 at <-249.76724,
+  -487.52664, 480.86456>, `rene09` speed 103 at <533.61646, 827.96875, -240.30211>. Each also fires the shotgun
+  from its first spawn in a simulation of its own: all 12 pellets end at a wall on every map. That tick took 2 to
+  6 ms, the box search over long lines that step 3 replaces.
+- Hopping backwards holding the trigger on a flat floor, the shotgun adds 90 a second: 180 after 2 s, 360 after
+  4 s, the 700 top speed after 8 s.
+
+Not checked: nobody has seen any of it, not even in a picture: the damage numbers, the HUD's gun and ammo, the
+panel's new rows, or how a shotgun blast feels. No sounds yet (step 4).

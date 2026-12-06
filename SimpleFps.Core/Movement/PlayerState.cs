@@ -2,6 +2,7 @@ using System.Numerics;
 using SimpleFps.Core.Bsp;
 using SimpleFps.Core.Collision;
 using SimpleFps.Core.Combat;
+using SimpleFps.Core.Weapons;
 
 namespace SimpleFps.Core.Movement;
 
@@ -10,6 +11,8 @@ namespace SimpleFps.Core.Movement;
 /// <param name="Pitch">Degrees. Positive looks down.</param>
 /// <param name="Forward">-1 to 1.</param>
 /// <param name="Side">-1 to 1, with positive to the right.</param>
+/// <param name="Pick">A number key pressed this tick, to change to the gun in that slot: 1 to 10, with 10 on the 0 key, or 0 for none.</param>
+/// <param name="Cycle">The mouse wheel this tick: 1 for the next gun up, -1 for the next down, 0 for neither.</param>
 public readonly record struct MoveCommand(
     float Yaw,
     float Pitch,
@@ -17,7 +20,9 @@ public readonly record struct MoveCommand(
     float Side,
     bool Jump = false,
     bool Crouch = false,
-    bool Attack = false)
+    bool Attack = false,
+    int Pick = 0,
+    int Cycle = 0)
 {
     public Vector3 FlatForward
     {
@@ -81,9 +86,6 @@ public struct PlayerState
     /// <summary>Ticks left of a climb out of water, during which steering is off.</summary>
     public int WaterJumpTicks;
 
-    /// <summary>Ticks until the test gun can fire again.</summary>
-    public int AttackCooldown;
-
     /// <summary>
     /// Counts trips through teleporters. Whoever shows this player watches it change, to jump the
     /// view instead of sliding it there, and to turn it to <see cref="TeleportYaw"/>.
@@ -124,12 +126,43 @@ public struct PlayerState
 
     public bool LastJump;
 
+    /// <summary>The gun in hand, as its place in the arsenal, or -1 for none.</summary>
+    public int Gun;
+
+    /// <summary>A gun asked for, waiting for the last shot to recover before it comes up, or -1.</summary>
+    public int NextGun;
+
+    /// <summary>
+    /// Ticks until the gun in hand can fire again. Fractions carry from shot to shot, so any rate
+    /// averages out exactly; it never goes below 0, so a rested gun banks nothing.
+    /// </summary>
+    public float GunReady;
+
+    /// <summary>Ticks left of bringing up a gun just changed to, during which it can't fire.</summary>
+    public int RaiseTicks;
+
+    /// <summary>Guns carried, one bit for each place in the arsenal.</summary>
+    public int GunsHeld;
+
+    /// <summary>Ammo carried, one count for each kind in the arsenal.</summary>
+    public AmmoCounts Ammo;
+
+    /// <summary>Set when the attack button may still be held from before, such as the click that brought you back. It must be let go before the gun fires.</summary>
+    public bool HoldFire;
+
     public static PlayerState At(Vector3 position) => new()
     {
         Position = position,
         HalfWidth = PlayerHull.FullHalfWidth,
         Health = Vitals.StartHealth,
+        Gun = -1,
+        NextGun = -1,
     };
+
+    public readonly bool Holds(int gun) => gun >= 0 && (GunsHeld & (1 << gun)) != 0;
+
+    /// <summary>Changing guns: one asked for and waiting, or one still coming up.</summary>
+    public readonly bool Switching => NextGun >= 0 || RaiseTicks > 0;
 
     public readonly bool Dead => Health <= 0;
 

@@ -4,21 +4,24 @@ using SimpleFps.Core.Collision;
 using SimpleFps.Core.Combat;
 using SimpleFps.Core.Objects;
 using SimpleFps.Core.Sounds;
+using SimpleFps.Core.Weapons;
 
 namespace SimpleFps.Core.Movement;
 
 /// <summary>
 /// The game itself, advanced a fixed tick at a time and driven only by player commands. A human, a
 /// bot and later a network client are all just sources of commands, which is what will let this
-/// run as a server without a rewrite. Stand-ins are ordinary players who get no commands.
+/// run as a server without a rewrite. Stand-ins are ordinary players who get no commands. Guns are
+/// in <c>Simulation.Guns.cs</c>.
 /// </summary>
-public sealed class Simulation
+public sealed partial class Simulation
 {
     /// <summary>A spawn spot with a living body this close to it, along each axis, is taken.</summary>
     private static readonly Vector3 TakenReach = new(48f, 48f, 64f);
 
     private readonly PlayerMove _move;
     private readonly BodyCollision _bodies;
+    private readonly ICollisionWorld _shotWorld;
     private readonly List<PlayerState> _players = [];
     private readonly List<PlayerSlot> _slots = [];
     private readonly List<GameEvent> _events = [];
@@ -28,11 +31,14 @@ public sealed class Simulation
     /// The map's triggers, teleporters, doors, lifts and so on. None if left out. When it has brush
     /// objects, players move in its <see cref="MapObjects.Collision"/>, which holds them where they are now.
     /// </param>
-    public Simulation(ICollisionWorld world, MoveSettings settings, MapObjects? objects = null)
+    /// <param name="arsenal">The guns, with the numbers each shot reads. A fresh copy of the built-in one if left out.</param>
+    public Simulation(ICollisionWorld world, MoveSettings settings, MapObjects? objects = null, Arsenal? arsenal = null)
     {
         Settings = settings;
         Objects = objects ?? MapObjects.Empty();
-        _bodies = new BodyCollision(objects?.Collision ?? world, _players);
+        Arsenal = arsenal ?? Arsenal.Load();
+        _shotWorld = objects?.Collision ?? world;
+        _bodies = new BodyCollision(_shotWorld, _players);
         _move = new PlayerMove(_bodies, settings);
     }
 
@@ -114,7 +120,8 @@ public sealed class Simulation
     /// <summary>
     /// Brings a player back whole at a spawn spot: <paramref name="at"/>, or else the one furthest
     /// from everyone else alive (Matthew, 2026-12-07), or for a stand-in any free one but where it
-    /// fell. With no spawn spots, it's where the player was first added.
+    /// fell. With no spawn spots, it's where the player was first added. They come back armed as
+    /// at the start, and an attack held from before must be let go before the gun fires.
     /// </summary>
     public void Respawn(int player, SpawnSpot? at = null)
     {
@@ -129,6 +136,8 @@ public sealed class Simulation
         s.TeleportYaw = was.TeleportYaw;
         s.LastAttack = was.LastAttack;
         s.LastJump = was.LastJump;
+        Arm(ref s);
+        s.HoldFire = true;
         _events.Add(new GameEvent(GameEventKind.Spawned, player));
     }
 
@@ -149,7 +158,7 @@ public sealed class Simulation
         }
 
         s.Health -= amount;
-        _events.Add(new GameEvent(GameEventKind.Hurt, player, damage.Attacker, amount, damage.Point, damage.Cause));
+        _events.Add(new GameEvent(GameEventKind.Hurt, player, damage.Attacker, amount, damage.Point, damage.Cause, damage.Gun));
         if (s.Dead)
         {
             Die(player, ref s, damage);
@@ -175,6 +184,7 @@ public sealed class Simulation
     {
         Objects.ClearEvents();
         _events.Clear();
+        _shots.Clear();
         Span<PlayerState> players = CollectionsMarshal.AsSpan(_players);
         for (int i = 0; i < players.Length; i++)
         {
@@ -207,7 +217,7 @@ public sealed class Simulation
         state.Carried = Vector3.Zero;
         state.Yaw = cmd.Yaw;
         state.Pitch = cmd.Pitch;
-        FireTestGun(ref state, cmd);
+        UseGun(i, ref state, cmd);
         _bodies.Self = i;
         _move.Step(ref state, cmd);
         Objects.Ride(ref state, before);
@@ -256,7 +266,7 @@ public sealed class Simulation
     private void Die(int player, ref PlayerState s, in Damage damage)
     {
         s.DeadTicks = 0;
-        _events.Add(new GameEvent(GameEventKind.Died, player, damage.Attacker, 0, damage.Point, damage.Cause));
+        _events.Add(new GameEvent(GameEventKind.Died, player, damage.Attacker, 0, damage.Point, damage.Cause, damage.Gun));
         Say(player, s, Vitals.DeathSound((int)Next()));
     }
 
@@ -269,6 +279,7 @@ public sealed class Simulation
         PlayerState s = PlayerState.At(spot.Origin + (Vector3.UnitZ * PlayerHull.SpawnLift));
         s.Yaw = spot.Yaw;
         s.SpawnYaw = spot.Yaw;
+        Arm(ref s);
         _players.Add(s);
         _slots.Add(new PlayerSlot(standIn, spot));
         _events.Add(new GameEvent(GameEventKind.Spawned, _players.Count - 1));
@@ -344,21 +355,6 @@ public sealed class Simulation
         _random ^= _random >> 17;
         _random ^= _random << 5;
         return _random;
-    }
-
-    /// <summary>A stand-in for feeling recoil, until real weapons arrive in milestone 5.</summary>
-    private void FireTestGun(ref PlayerState s, in MoveCommand cmd)
-    {
-        if (s.AttackCooldown > 0)
-        {
-            s.AttackCooldown--;
-        }
-
-        if (cmd.Attack && s.AttackCooldown == 0)
-        {
-            PlayerMove.AddKick(ref s, -cmd.Look, Settings.TestRecoilKick, Settings.RecoilTopSpeed);
-            s.AttackCooldown = (int)Settings.TestFireTicks;
-        }
     }
 
     /// <summary>What the simulation keeps about a player besides their state: whether they're a stand-in, and where they were added.</summary>

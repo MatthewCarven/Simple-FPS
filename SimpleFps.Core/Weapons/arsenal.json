@@ -1,0 +1,73 @@
+// Every gun and kind of ammo, for 5a, 5b and 5c to share. Names are working names, ours to change.
+// Numbers are starting points of our own, tuned by hand on the panel (Tab); the panel's changes are
+// saved apart from this file, in user://guns.json, so this file stays the defaults.
+//
+// A gun with "ready": false is declared but not built yet: you can't hold it or pick it. Each
+// session building one sets it to true. "behaviour" picks the code that fires it (Simulation.Guns.cs).
+// "spot" is the map's weapon or ammo entity that hands it out (5c). "slot" is its number key, with 10
+// on the 0 key. Speeds are in map units a second; spreads are the most a pellet strays, in degrees,
+// sideways ("spreadWide") and up or down ("spreadHigh"); "kick" pushes the shooter back along their
+// aim and "push" shoves whoever each pellet or bullet hits.
+{
+  "ammo": [
+    { "id": "shells",   "name": "shells",   "spot": "ammo_shells",   "max": 100, "start": 100, "pickup": 10 },
+    { "id": "bullets",  "name": "bullets",  "spot": "ammo_bullets",  "max": 200, "start": 200, "pickup": 50 },
+    { "id": "grenades", "name": "grenades", "spot": "ammo_grenades", "max": 50,  "start": 50,  "pickup": 5 },
+    { "id": "rockets",  "name": "rockets",  "spot": "ammo_rockets",  "max": 50,  "start": 50,  "pickup": 5 },
+    { "id": "cells",    "name": "cells",    "spot": "ammo_cells",    "max": 200, "start": 200, "pickup": 50 },
+    { "id": "slugs",    "name": "slugs",    "spot": "ammo_slugs",    "max": 50,  "start": 50,  "pickup": 10 }
+  ],
+  "guns": [
+    {
+      "id": "sidearm", "name": "Sidearm", "slot": 1, "spot": null, "ammo": null,
+      "behaviour": "bolt", "ready": false,
+      "damage": 15, "shotsPerSecond": 2, "kick": 30, "push": 30
+    },
+    {
+      "id": "shotgun", "name": "Shotgun", "slot": 2, "spot": "weapon_shotgun", "ammo": "shells", "pickupAmmo": 10,
+      "behaviour": "instant", "ready": true,
+      "pellets": 12, "damage": 4, "spreadWide": 4, "spreadHigh": 3, "shotsPerSecond": 1, "kick": 90, "push": 12
+    },
+    {
+      "id": "doubleshotgun", "name": "Double shotgun", "slot": 3, "spot": "weapon_supershotgun", "ammo": "shells", "ammoPerShot": 2, "pickupAmmo": 10,
+      "behaviour": "instant", "ready": false,
+      "pellets": 20, "damage": 6, "spreadWide": 8, "spreadHigh": 3.5, "shotsPerSecond": 0.9, "kick": 220, "push": 12
+    },
+    {
+      "id": "machinegun", "name": "Machine gun", "slot": 4, "spot": "weapon_machinegun", "ammo": "bullets", "pickupAmmo": 50,
+      "behaviour": "instant", "ready": false,
+      "damage": 8, "spreadWide": 2, "spreadHigh": 2, "shotsPerSecond": 10, "kick": 25, "push": 20
+    },
+    {
+      "id": "chaingun", "name": "Chaingun", "slot": 5, "spot": "weapon_chaingun", "ammo": "bullets", "pickupAmmo": 50,
+      "behaviour": "instant", "ready": false,
+      "damage": 6, "spreadWide": 3, "spreadHigh": 3, "shotsPerSecond": 30, "spinFrom": 8, "spinUpSeconds": 1, "spinDownSeconds": 0.5,
+      "kick": 10, "push": 15
+    },
+    {
+      "id": "grenadelauncher", "name": "Grenade launcher", "slot": 6, "spot": "weapon_grenadelauncher", "ammo": "grenades", "pickupAmmo": 10,
+      "behaviour": "grenade", "ready": false,
+      "damage": 120, "shotsPerSecond": 1, "kick": 60, "push": 0
+    },
+    {
+      "id": "rocketlauncher", "name": "Rocket launcher", "slot": 7, "spot": "weapon_rocketlauncher", "ammo": "rockets", "pickupAmmo": 10,
+      "behaviour": "rocket", "ready": false,
+      "damage": 100, "shotsPerSecond": 1.25, "kick": 80, "push": 0
+    },
+    {
+      "id": "pulsegun", "name": "Pulse gun", "slot": 8, "spot": "weapon_hyperblaster", "ammo": "cells", "pickupAmmo": 50,
+      "behaviour": "bolt", "ready": false,
+      "damage": 15, "shotsPerSecond": 10, "kick": 15, "push": 20
+    },
+    {
+      "id": "sluggun", "name": "Slug gun", "slot": 9, "spot": "weapon_railgun", "ammo": "slugs", "pickupAmmo": 10,
+      "behaviour": "instant", "ready": false,
+      "damage": 100, "passThrough": true, "shotsPerSecond": 0.67, "kick": 250, "push": 400
+    },
+    {
+      "id": "bigblast", "name": "Big blast", "slot": 10, "spot": "weapon_bfg", "ammo": "cells", "ammoPerShot": 50, "pickupAmmo": 50,
+      "behaviour": "ball", "ready": false,
+      "damage": 200, "shotsPerSecond": 0.5, "kick": 200, "push": 0
+    }
+  ]
+}

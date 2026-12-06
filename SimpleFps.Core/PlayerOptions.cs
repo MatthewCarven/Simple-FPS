@@ -12,6 +12,9 @@ public sealed class PlayerOptions
     /// <summary>Draw the high-res pack's textures and skies where it has them, or only the maps' own.</summary>
     public bool HighResTextures { get; set; } = true;
 
+    /// <summary>Hits on other players float up as numbers (Matthew, 2026-12-07, with a switch to hide them).</summary>
+    public bool DamageNumbers { get; set; } = true;
+
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);

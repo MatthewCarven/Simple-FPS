@@ -214,25 +214,27 @@ public class MovementTests
     {
         var sim = new Simulation(new TestWorld().Floor(), new MoveSettings());
         int player = sim.AddPlayer(new Vector3(0, 0, 2000));
+        float kick = sim.Arsenal.Find("shotgun")!.Kick;
 
-        // Facing -X while firing should thrust the player along +X.
-        for (int i = 0; i < 30; i++)
+        // Facing -X while firing the shotgun for a second and a bit: two shots thrust the player along +X.
+        for (int i = 0; i < GameInfo.TickRate + 1; i++)
         {
             sim.Tick([new MoveCommand(180, 0, 0, 0, Attack: true)]);
         }
 
         PlayerState s = sim.Players[player];
-        Assert.InRange(s.Velocity.X, 150f, 250f);
+        Assert.Equal(2 * kick, s.Velocity.X, 0.01f);
     }
 
     [Fact]
     public void RecoilAloneCanTakeAHopperPastRunSpeed()
     {
         var world = new TestWorld().Floor();
-        var sim = new Simulation(world, new MoveSettings());
+        var sim = new Simulation(world, new MoveSettings { EndlessAmmo = true });
         sim.AddPlayer(new Vector3(0, 0, 24));
         sim.Teleport(0, new Vector3(0, 0, FeetOnFloor));
 
+        // Hopping backwards while firing the shotgun: the escape the plan wants kept.
         for (int i = 0; i < 600; i++)
         {
             sim.Tick([new MoveCommand(180, 0, 0, 0, Jump: true, Attack: true)]);

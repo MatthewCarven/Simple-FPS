@@ -45,6 +45,10 @@ public partial class LocalPlayer : Node
     // The click that grabs the mouse shouldn't also fire, so firing waits for that button to come up.
     private bool _grabClickHeld;
 
+    // A number key or a turn of the wheel since the last tick, handed to the next command.
+    private int _pick;
+    private int _cycle;
+
     /// <summary>
     /// Set while the tuning panel or the Esc menu is open, so typing or clicking there doesn't move
     /// the player. Esc itself belongs to <see cref="Main"/>.
@@ -120,6 +124,19 @@ public partial class LocalPlayer : Node
             case InputEventMouseButton { Pressed: true } when !Paused && Input.MouseMode != Input.MouseModeEnum.Captured:
                 Input.MouseMode = Input.MouseModeEnum.Captured;
                 _grabClickHeld = true;
+                break;
+
+            // The wheel up goes to the next gun up the number keys, down to the next one down.
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp } when !Paused:
+                _cycle = 1;
+                break;
+
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown } when !Paused:
+                _cycle = -1;
+                break;
+
+            case InputEventKey { Pressed: true, Echo: false } key when !Paused && SlotFor(key.PhysicalKeycode) is > 0 and var slot:
+                _pick = slot;
                 break;
 
             case InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.R }:
@@ -221,8 +238,20 @@ public partial class LocalPlayer : Node
     private static float Axis(Key positive, Key negative) =>
         (Input.IsPhysicalKeyPressed(positive) ? 1f : 0f) - (Input.IsPhysicalKeyPressed(negative) ? 1f : 0f);
 
+    /// <summary>The gun slot a number key picks: 1 to 9, and 0 as 10. Anything else is 0.</summary>
+    private static int SlotFor(Key key) => key switch
+    {
+        >= Key.Key1 and <= Key.Key9 => (int)(key - Key.Key1) + 1,
+        Key.Key0 => 10,
+        _ => 0,
+    };
+
     private MoveCommand ReadCommand()
     {
+        int pick = _pick;
+        int cycle = _cycle;
+        _pick = 0;
+        _cycle = 0;
         if (Paused)
         {
             return new MoveCommand(_yaw, _pitch, 0, 0);
@@ -241,7 +270,9 @@ public partial class LocalPlayer : Node
             Axis(Key.D, Key.A),
             Jump: Input.IsPhysicalKeyPressed(Key.Space),
             Crouch: Input.IsPhysicalKeyPressed(Key.Ctrl) || Input.IsPhysicalKeyPressed(Key.C),
-            Attack: Input.MouseMode == Input.MouseModeEnum.Captured && leftHeld && !_grabClickHeld);
+            Attack: Input.MouseMode == Input.MouseModeEnum.Captured && leftHeld && !_grabClickHeld,
+            Pick: pick,
+            Cycle: cycle);
     }
 
     private void UpdateCamera(float blend)

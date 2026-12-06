@@ -2,13 +2,15 @@ using System;
 using Godot;
 using SimpleFps.Core.Combat;
 using SimpleFps.Core.Movement;
+using SimpleFps.Core.Weapons;
 
 namespace SimpleFps.Game.Ui;
 
 /// <summary>
 /// A plain HUD: health and armour at the bottom left, the gun and its ammo at the bottom right, a
 /// crosshair, and when you die a red wash with word of how to come back (Matthew, 2026-12-07: the
-/// view drops, the screen goes red, and after a second a click or a jump brings you back).
+/// view drops, the screen goes red, and after a second a click or a jump brings you back). While a
+/// gun comes up, its name and ammo are greyed.
 /// </summary>
 public partial class Hud : CanvasLayer
 {
@@ -17,18 +19,22 @@ public partial class Hud : CanvasLayer
     private const float RedMost = 0.4f;
     private const int LowHealth = 25;
 
+    private static readonly Color Plain = Colors.White;
+    private static readonly Color Low = new(1f, 0.35f, 0.3f);
+    private static readonly Color Greyed = new(0.75f, 0.75f, 0.75f, 0.55f);
+
     private readonly Label _health = new();
     private readonly Label _armour = new();
     private readonly Label _gun = new();
+    private readonly Label _ammo = new();
     private readonly Crosshair _crosshair = new();
     private readonly ColorRect _red = new() { Color = new Color(0.6f, 0f, 0f, 0f), MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Label _comeBack = new() { Text = "Click or jump to come back", HorizontalAlignment = HorizontalAlignment.Center };
 
     private Func<PlayerState?> _player = () => null;
+    private Arsenal? _arsenal;
+    private MoveSettings? _settings;
     private float _deadFor;
-
-    /// <summary>Text for the bottom right, such as the gun in hand and its ammo. Empty hides it.</summary>
-    public Func<string> GunText { get; set; } = () => "";
 
     public void Build()
     {
@@ -51,13 +57,23 @@ public partial class Hud : CanvasLayer
         _armour.OffsetTop = -Margin - 34;
         AddChild(_armour);
 
-        Style(_gun, 26);
+        // Mirroring health and armour: the ammo large, the gun's name under it.
+        Style(_ammo, 34);
+        _ammo.HorizontalAlignment = HorizontalAlignment.Right;
+        _ammo.AnchorLeft = _ammo.AnchorRight = 1f;
+        _ammo.AnchorTop = _ammo.AnchorBottom = 1f;
+        _ammo.OffsetLeft = -400;
+        _ammo.OffsetRight = -Margin;
+        _ammo.OffsetTop = -Margin - 80;
+        AddChild(_ammo);
+
+        Style(_gun, 22);
         _gun.HorizontalAlignment = HorizontalAlignment.Right;
         _gun.AnchorLeft = _gun.AnchorRight = 1f;
         _gun.AnchorTop = _gun.AnchorBottom = 1f;
         _gun.OffsetLeft = -400;
         _gun.OffsetRight = -Margin;
-        _gun.OffsetTop = -Margin - 70;
+        _gun.OffsetTop = -Margin - 34;
         AddChild(_gun);
 
         _crosshair.SetAnchorsPreset(Control.LayoutPreset.Center);
@@ -73,9 +89,13 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>Shows the HUD for the player at this keyboard, or hides it with null.</summary>
-    public void Follow(Func<PlayerState?>? player)
+    /// <param name="arsenal">The guns the player's gun and ammo are counted in.</param>
+    /// <param name="settings">For whether ammo is endless.</param>
+    public void Follow(Func<PlayerState?>? player, Arsenal? arsenal = null, MoveSettings? settings = null)
     {
         _player = player ?? (() => null);
+        _arsenal = arsenal;
+        _settings = settings;
         Visible = player is not null;
         _deadFor = 0f;
     }
@@ -89,14 +109,42 @@ public partial class Hud : CanvasLayer
 
         int health = Math.Max(s.Health, 0);
         _health.Text = $"Health {health}";
-        _health.AddThemeColorOverride("font_color", health <= LowHealth ? new Color(1f, 0.35f, 0.3f) : Colors.White);
+        _health.AddThemeColorOverride("font_color", health <= LowHealth ? Low : Plain);
         _armour.Text = $"Armour {s.Armour}";
-        _gun.Text = GunText();
+        ShowGun(s);
 
         _deadFor = s.Dead ? _deadFor + (float)delta : 0f;
         _red.Color = _red.Color with { A = RedMost * Mathf.Clamp(_deadFor / RedFadeSeconds, 0f, 1f) };
         _comeBack.Visible = s.Dead && s.DeadTicks >= Vitals.RespawnWaitTicks;
         _crosshair.Visible = !s.Dead;
+    }
+
+    /// <summary>The gun in hand, or the one coming up, greyed until it can fire. Its ammo turns red when there's not enough for a shot.</summary>
+    private void ShowGun(in PlayerState s)
+    {
+        int shown = s.NextGun >= 0 ? s.NextGun : s.Gun;
+        if (_arsenal is null || s.Dead || shown < 0)
+        {
+            _gun.Text = _ammo.Text = "";
+            return;
+        }
+
+        Gun gun = _arsenal.Guns[shown];
+        _gun.Text = gun.Name;
+        if (gun.Ammo < 0)
+        {
+            _ammo.Text = "";
+        }
+        else
+        {
+            string kind = _arsenal.Ammo[gun.Ammo].Name;
+            int count = s.Ammo[gun.Ammo];
+            _ammo.Text = _settings?.EndlessAmmo == true ? $"endless {kind}" : $"{count} {kind}";
+            bool empty = _settings?.EndlessAmmo != true && count < gun.AmmoPerShot;
+            _ammo.AddThemeColorOverride("font_color", s.Switching ? Greyed : empty ? Low : Plain);
+        }
+
+        _gun.AddThemeColorOverride("font_color", s.Switching ? Greyed : Plain);
     }
 
     private static void Style(Label label, int size)

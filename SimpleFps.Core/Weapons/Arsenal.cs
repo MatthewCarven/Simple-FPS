@@ -1,0 +1,359 @@
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace SimpleFps.Core.Weapons;
+
+/// <summary>
+/// Which code fires a gun. Each new kind of behaviour is code; each new gun of a kind already built
+/// is only data (PLAN.md, Weapons). The simulation fires them in <c>Simulation.Guns.cs</c>.
+/// </summary>
+public enum GunBehaviour
+{
+    /// <summary>Hits at once along a line, one line a pellet or bullet. Built at 5a.</summary>
+    Instant,
+
+    /// <summary>A glowing bolt that flies (5b).</summary>
+    Bolt,
+
+    /// <summary>A lobbed grenade that bounces and goes off (5b).</summary>
+    Grenade,
+
+    /// <summary>A rocket that flies straight and blasts (5b).</summary>
+    Rocket,
+
+    /// <summary>A slow, huge glowing ball with a wide blast (5b).</summary>
+    Ball,
+}
+
+/// <summary>One kind of ammo, as the arsenal file declares it.</summary>
+public sealed class AmmoKind
+{
+    public string Id { get; init; } = "";
+
+    /// <summary>What the HUD calls it, such as "shells".</summary>
+    public string Name { get; init; } = "";
+
+    /// <summary>The map entity that hands it out, such as <c>ammo_shells</c> (5c).</summary>
+    public string Spot { get; init; } = "";
+
+    /// <summary>The most anyone can carry.</summary>
+    public int Max { get; init; }
+
+    /// <summary>How much you spawn with while you spawn holding every gun (until 5c).</summary>
+    public int Start { get; init; }
+
+    /// <summary>How much one of its map spots hands out (5c).</summary>
+    public int Pickup { get; init; }
+}
+
+/// <summary>
+/// One gun, as the arsenal file declares it. The numbers with setters are tuned on the panel and
+/// read by the simulation as they are at each shot; the rest are fixed by the file.
+/// </summary>
+public sealed class Gun
+{
+    /// <summary>Guns slower than this are treated as this slow, so a slider at 0 can't stop time.</summary>
+    public const float SlowestShotsPerSecond = 0.05f;
+
+    public string Id { get; init; } = "";
+
+    public string Name { get; init; } = "";
+
+    /// <summary>Its number key, 1 to 10, with 10 on the 0 key.</summary>
+    public int Slot { get; init; }
+
+    /// <summary>The map's weapon entity that hands it out, such as <c>weapon_shotgun</c>, or null for none.</summary>
+    public string? Spot { get; init; }
+
+    /// <summary>The ammo kind it uses, by id, or null for a gun that never runs out.</summary>
+    [JsonPropertyName("ammo")]
+    public string? AmmoId { get; init; }
+
+    public int AmmoPerShot { get; init; } = 1;
+
+    /// <summary>Ammo that comes with picking the gun up from its map spot (5c).</summary>
+    public int PickupAmmo { get; init; }
+
+    public GunBehaviour Behaviour { get; init; }
+
+    /// <summary>Built and playable. A gun not ready yet is declared only: nobody holds it.</summary>
+    public bool Ready { get; init; }
+
+    /// <summary>How far an instant hit reaches, in map units.</summary>
+    public float Range { get; init; } = 8192f;
+
+    /// <summary>An instant hit that goes on through people, hitting each, and stops only at the world (step 3).</summary>
+    public bool PassThrough { get; init; }
+
+    /// <summary>Health each pellet, bullet or round takes away.</summary>
+    public float Damage { get; set; }
+
+    /// <summary>Lines an instant hit fires at once: 1 for a bullet, more for a shotgun.</summary>
+    public int Pellets { get; set; } = 1;
+
+    /// <summary>The most a pellet strays sideways from where you aim, in degrees. Most land nearer the middle.</summary>
+    public float SpreadWide { get; set; }
+
+    /// <summary>The most a pellet strays up or down from where you aim, in degrees.</summary>
+    public float SpreadHigh { get; set; }
+
+    /// <summary>How fast it fires with the trigger held; for a spinning gun, once it's spun up.</summary>
+    public float ShotsPerSecond { get; set; } = 1f;
+
+    /// <summary>For a gun that spins up (step 3): how fast it fires from rest, or 0 for a gun that doesn't spin.</summary>
+    public float SpinFrom { get; set; }
+
+    /// <summary>Seconds of firing to spin up from rest to full speed (step 3).</summary>
+    public float SpinUpSeconds { get; set; }
+
+    /// <summary>Seconds to spin all the way down once the trigger is let go (step 3).</summary>
+    public float SpinDownSeconds { get; set; }
+
+    /// <summary>Speed each shot pushes the shooter back along their aim, up to the recoil top speed.</summary>
+    public float Kick { get; set; }
+
+    /// <summary>Speed each pellet, bullet or round that hits adds to whoever it hits, along its line.</summary>
+    public float Push { get; set; }
+
+    /// <summary>Its place in <see cref="Arsenal.Guns"/>, which is how players and events name it.</summary>
+    [JsonIgnore]
+    public int Index { get; internal set; } = -1;
+
+    /// <summary>Its ammo's place in <see cref="Arsenal.Ammo"/> and in a player's counts, or -1 if it never runs out.</summary>
+    [JsonIgnore]
+    public int Ammo { get; internal set; } = -1;
+
+    /// <summary>Ticks between shots with the trigger held, which needn't be whole.</summary>
+    public float TicksBetweenShots => GameInfo.TickRate / MathF.Max(ShotsPerSecond, SlowestShotsPerSecond);
+}
+
+/// <summary>
+/// Every gun and kind of ammo there is, read from the arsenal data file built into Core
+/// (<c>Weapons/arsenal.json</c>). Each simulation reads its guns' numbers from one of these, so
+/// the tuning panel's changes take effect at the next shot.
+/// </summary>
+public sealed class Arsenal
+{
+    /// <summary>A player's guns are kept as bits of one int.</summary>
+    public const int MaxGuns = 32;
+
+    /// <summary>Number keys 1 to 9, then 0 as slot 10.</summary>
+    public const int Slots = 10;
+
+    /// <summary>The nine weapon spots the maps were built around (TODO.md, milestone 5). Each hands out exactly one gun.</summary>
+    public static readonly IReadOnlyList<string> WeaponSpots =
+    [
+        "weapon_shotgun",
+        "weapon_supershotgun",
+        "weapon_machinegun",
+        "weapon_chaingun",
+        "weapon_grenadelauncher",
+        "weapon_rocketlauncher",
+        "weapon_hyperblaster",
+        "weapon_railgun",
+        "weapon_bfg",
+    ];
+
+    private const string ResourceName = "SimpleFps.Core.Weapons.arsenal.json";
+
+    private static readonly JsonSerializerOptions ReadOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
+
+    private static string? _builtIn;
+
+    private readonly Gun?[] _bySlot = new Gun?[Slots + 1];
+
+    private Arsenal(List<AmmoKind> ammo, List<Gun> guns)
+    {
+        Ammo = ammo;
+        Guns = guns;
+        foreach (Gun gun in guns)
+        {
+            _bySlot[gun.Slot] = gun;
+        }
+    }
+
+    public IReadOnlyList<AmmoKind> Ammo { get; }
+
+    public IReadOnlyList<Gun> Guns { get; }
+
+    /// <summary>A fresh copy of the arsenal built into Core, with its default numbers.</summary>
+    public static Arsenal Load()
+    {
+        if (_builtIn is null)
+        {
+            using Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourceName)
+                ?? throw new InvalidDataException($"{ResourceName} isn't built into Core.");
+            using var reader = new StreamReader(stream);
+            _builtIn = reader.ReadToEnd();
+        }
+
+        return Parse(_builtIn);
+    }
+
+    /// <summary>Reads an arsenal file, and checks it hangs together.</summary>
+    /// <exception cref="InvalidDataException">The file can't be read, or names things that don't fit.</exception>
+    public static Arsenal Parse(string json)
+    {
+        ArsenalFile file;
+        try
+        {
+            file = JsonSerializer.Deserialize<ArsenalFile>(json, ReadOptions) ?? throw new InvalidDataException("The arsenal file is empty.");
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException($"The arsenal file can't be read: {e.Message}", e);
+        }
+
+        if (file.Ammo.Count > AmmoCounts.Length)
+        {
+            throw new InvalidDataException($"{file.Ammo.Count} kinds of ammo, but a player can carry only {AmmoCounts.Length}.");
+        }
+
+        if (file.Guns.Count > MaxGuns)
+        {
+            throw new InvalidDataException($"{file.Guns.Count} guns, but a player can carry only {MaxGuns}.");
+        }
+
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (AmmoKind kind in file.Ammo)
+        {
+            if (!ids.Add("ammo:" + kind.Id))
+            {
+                throw new InvalidDataException($"Two kinds of ammo are called {kind.Id}.");
+            }
+        }
+
+        var slots = new HashSet<int>();
+        for (int i = 0; i < file.Guns.Count; i++)
+        {
+            Gun gun = file.Guns[i];
+            gun.Index = i;
+            if (!ids.Add(gun.Id))
+            {
+                throw new InvalidDataException($"Two guns are called {gun.Id}.");
+            }
+
+            if (gun.Slot is < 1 or > Slots || !slots.Add(gun.Slot))
+            {
+                throw new InvalidDataException($"{gun.Id} has slot {gun.Slot}, which is out of 1 to {Slots} or taken.");
+            }
+
+            if (gun.AmmoId is { } ammoId)
+            {
+                gun.Ammo = file.Ammo.FindIndex(k => k.Id == ammoId);
+                if (gun.Ammo < 0)
+                {
+                    throw new InvalidDataException($"{gun.Id} uses {ammoId}, which isn't a kind of ammo.");
+                }
+            }
+
+            if (gun.AmmoPerShot < 1 || gun.Pellets < 1)
+            {
+                throw new InvalidDataException($"{gun.Id} needs at least one round a shot and one pellet.");
+            }
+        }
+
+        return new Arsenal(file.Ammo, file.Guns);
+    }
+
+    /// <summary>The gun on a number key, 1 to 10, or null.</summary>
+    public Gun? InSlot(int slot) => slot is >= 1 and <= Slots ? _bySlot[slot] : null;
+
+    /// <summary>The gun a map's weapon spot hands out, or null.</summary>
+    public Gun? ForSpot(string className) => Guns.FirstOrDefault(g => g.Spot == className);
+
+    public Gun? Find(string id) => Guns.FirstOrDefault(g => g.Id == id);
+
+    /// <summary>The panel's numbers for every gun, by id and then by setting, for saving apart from the defaults.</summary>
+    public string TuningToJson()
+    {
+        var all = new Dictionary<string, Dictionary<string, float>>();
+        foreach (Gun gun in Guns)
+        {
+            all[gun.Id] = GunTunable.All.ToDictionary(t => t.Key, t => t.Get(gun));
+        }
+
+        return JsonSerializer.Serialize(all, WriteOptions);
+    }
+
+    /// <summary>Puts back numbers saved by <see cref="TuningToJson"/>. Guns and settings it doesn't know are skipped, and so is a file it can't read.</summary>
+    public void ApplyTuning(string json)
+    {
+        Dictionary<string, Dictionary<string, float>>? all;
+        try
+        {
+            all = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, float>>>(json);
+        }
+        catch (JsonException)
+        {
+            return;
+        }
+
+        foreach ((string id, Dictionary<string, float> numbers) in all ?? [])
+        {
+            if (Find(id) is not { } gun)
+            {
+                continue;
+            }
+
+            foreach (GunTunable tunable in GunTunable.All)
+            {
+                if (numbers.TryGetValue(tunable.Key, out float value) && float.IsFinite(value))
+                {
+                    tunable.Set(gun, value);
+                }
+            }
+        }
+    }
+
+    private sealed class ArsenalFile
+    {
+        public List<AmmoKind> Ammo { get; init; } = [];
+
+        public List<Gun> Guns { get; init; } = [];
+    }
+}
+
+/// <summary>One of a gun's numbers on the tuning panel.</summary>
+/// <param name="Key">Its name in the saved tuning file.</param>
+/// <param name="ShownFor">Whether the panel shows it for a gun, judged on the gun's defaults.</param>
+/// <param name="Range">The slider's least, most and step, judged on the gun's defaults.</param>
+public sealed record GunTunable(
+    string Key,
+    string Label,
+    Func<Gun, float> Get,
+    Action<Gun, float> Set,
+    Func<Gun, bool> ShownFor,
+    Func<Gun, (float Min, float Max, float Step)> Range)
+{
+    public static IReadOnlyList<GunTunable> All { get; } =
+    [
+        new("damage", "Damage a hit", g => g.Damage, (g, v) => g.Damage = MathF.Max(v, 0), _ => true,
+            g => (0, Roomy(g.Damage, 10), 1)),
+        new("pellets", "Pellets", g => g.Pellets, (g, v) => g.Pellets = Math.Max((int)MathF.Round(v), 1), g => g.Pellets > 1,
+            g => (1, Roomy(g.Pellets, 4), 1)),
+        new("spreadWide", "Spread sideways", g => g.SpreadWide, (g, v) => g.SpreadWide = MathF.Max(v, 0), g => g.Behaviour == GunBehaviour.Instant,
+            g => (0, Roomy(g.SpreadWide, 5), 0.25f)),
+        new("spreadHigh", "Spread up and down", g => g.SpreadHigh, (g, v) => g.SpreadHigh = MathF.Max(v, 0), g => g.Behaviour == GunBehaviour.Instant,
+            g => (0, Roomy(g.SpreadHigh, 5), 0.25f)),
+        new("shotsPerSecond", "Shots a second", g => g.ShotsPerSecond, (g, v) => g.ShotsPerSecond = MathF.Max(v, Gun.SlowestShotsPerSecond), _ => true,
+            g => (0.1f, Roomy(g.ShotsPerSecond, 2), g.ShotsPerSecond > 4 ? 0.5f : 0.05f)),
+        new("kick", "Kick (recoil)", g => g.Kick, (g, v) => g.Kick = MathF.Max(v, 0), _ => true,
+            g => (0, Roomy(g.Kick, 100), 5)),
+        new("push", "Push a hit", g => g.Push, (g, v) => g.Push = MathF.Max(v, 0), _ => true,
+            g => (0, Roomy(g.Push, 50), g.Push > 100 ? 10 : 1)),
+    ];
+
+    /// <summary>Three times the default, or at least <paramref name="least"/>, so there's room either way.</summary>
+    private static float Roomy(float value, float least) => MathF.Max(MathF.Ceiling(value * 3f), least);
+}

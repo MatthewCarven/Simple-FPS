@@ -1,11 +1,14 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Godot;
+using SimpleFps.Core;
 using SimpleFps.Core.Movement;
+using SimpleFps.Core.Weapons;
 
 namespace SimpleFps.Game.Ui;
 
-/// <summary>Live sliders for everything about how movement feels.</summary>
+/// <summary>Live sliders for everything about how movement feels, and every built gun's numbers.</summary>
 public partial class TuningPanel : CanvasLayer
 {
     private const int PanelWidth = 430;
@@ -14,16 +17,15 @@ public partial class TuningPanel : CanvasLayer
     private const int ValueWidth = 56;
 
     private readonly PanelContainer _panel = new();
-    private readonly List<(Tunable Tunable, HSlider Slider, Label Value)> _rows = new();
+    private readonly List<Action> _resets = new();
     private readonly MoveSettings _defaults = new();
+    private readonly Arsenal _defaultGuns = Arsenal.Load();
     private MoveSettings _settings = null!;
-    private CheckBox _crouchJump = null!;
-    private CheckBox _padsCatch = null!;
-    private CheckBox _fallDamage = null!;
 
     public bool IsOpen => _panel.Visible;
 
-    public void Build(MoveSettings settings)
+    /// <param name="options">For the damage numbers switch, which is the player's own, not the server's.</param>
+    public void Build(MoveSettings settings, Arsenal arsenal, PlayerOptions options)
     {
         _settings = settings;
 
@@ -49,26 +51,39 @@ public partial class TuningPanel : CanvasLayer
             if (tunable.Group != group)
             {
                 group = tunable.Group;
-                rows.AddChild(new Label { Text = group, ThemeTypeVariation = "HeaderSmall" });
+                rows.AddChild(Header(group));
             }
 
-            rows.AddChild(MakeRow(tunable));
+            rows.AddChild(MakeRow(tunable.Label, () => tunable.Get(_settings), v => tunable.Set(_settings, v), tunable.Get(_defaults), tunable.Min, tunable.Max, tunable.Step));
         }
 
-        _crouchJump = new CheckBox { Text = "Allow crouching in mid-air", ButtonPressed = settings.AllowCrouchJump };
-        _crouchJump.Toggled += on => _settings.AllowCrouchJump = on;
-        rows.AddChild(_crouchJump);
+        rows.AddChild(MakeCheck("Allow crouching in mid-air", () => _settings.AllowCrouchJump, on => _settings.AllowCrouchJump = on, _defaults.AllowCrouchJump));
+        rows.AddChild(MakeCheck("Push zones as in the original: catch you anywhere", () => _settings.OriginalPushZones, on => _settings.OriginalPushZones = on, _defaults.OriginalPushZones));
+        rows.AddChild(MakeCheck("Fall damage", () => _settings.FallDamage, on => _settings.FallDamage = on, _defaults.FallDamage));
+        rows.AddChild(MakeCheck("Endless ammo", () => _settings.EndlessAmmo, on => _settings.EndlessAmmo = on, _defaults.EndlessAmmo));
+        rows.AddChild(MakeCheck("Show damage numbers", () => options.DamageNumbers, on => options.DamageNumbers = on, new PlayerOptions().DamageNumbers));
 
-        _padsCatch = new CheckBox { Text = "Push zones as in the original: catch you anywhere", ButtonPressed = settings.OriginalPushZones };
-        _padsCatch.Toggled += on => _settings.OriginalPushZones = on;
-        rows.AddChild(_padsCatch);
+        // Each built gun's own numbers, with slider ranges judged on its defaults.
+        foreach (Gun gun in arsenal.Guns)
+        {
+            if (!gun.Ready || _defaultGuns.Find(gun.Id) is not { } defaults)
+            {
+                continue;
+            }
 
-        _fallDamage = new CheckBox { Text = "Fall damage", ButtonPressed = settings.FallDamage };
-        _fallDamage.Toggled += on => _settings.FallDamage = on;
-        rows.AddChild(_fallDamage);
+            rows.AddChild(Header(gun.Name));
+            foreach (GunTunable tunable in GunTunable.All)
+            {
+                if (tunable.ShownFor(defaults))
+                {
+                    (float min, float max, float step) = tunable.Range(defaults);
+                    rows.AddChild(MakeRow(tunable.Label, () => tunable.Get(gun), v => tunable.Set(gun, v), tunable.Get(defaults), min, max, step));
+                }
+            }
+        }
 
         var reset = new Button { Text = "Reset all to defaults" };
-        reset.Pressed += Reset;
+        reset.Pressed += () => _resets.ForEach(r => r());
         rows.AddChild(reset);
     }
 
@@ -76,27 +91,34 @@ public partial class TuningPanel : CanvasLayer
 
     private static string Show(float value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private HBoxContainer MakeRow(Tunable tunable)
+    private static Label Header(string text) => new() { Text = text, ThemeTypeVariation = "HeaderSmall" };
+
+    private HBoxContainer MakeRow(string text, Func<float> get, Action<float> set, float original, float min, float max, float step)
     {
-        float current = tunable.Get(_settings);
-        var label = new Label { Text = tunable.Label, CustomMinimumSize = new Vector2(LabelWidth, 0) };
+        float current = get();
+        var label = new Label { Text = text, CustomMinimumSize = new Vector2(LabelWidth, 0) };
         var value = new Label { Text = Show(current), CustomMinimumSize = new Vector2(ValueWidth, 0) };
         var slider = new HSlider
         {
-            MinValue = tunable.Min,
-            MaxValue = tunable.Max,
-            Step = tunable.Step,
+            MinValue = min,
+            MaxValue = Math.Max(max, current),
+            Step = step,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
         };
         slider.SetValueNoSignal(current);
         slider.ValueChanged += v =>
         {
-            tunable.Set(_settings, (float)v);
-            value.Text = Show((float)v);
+            set((float)v);
+            value.Text = Show(get());
         };
 
-        _rows.Add((tunable, slider, value));
+        _resets.Add(() =>
+        {
+            set(original);
+            slider.SetValueNoSignal(original);
+            value.Text = Show(original);
+        });
 
         var row = new HBoxContainer();
         row.AddChild(label);
@@ -105,21 +127,15 @@ public partial class TuningPanel : CanvasLayer
         return row;
     }
 
-    private void Reset()
+    private CheckBox MakeCheck(string text, Func<bool> get, Action<bool> set, bool original)
     {
-        foreach ((Tunable tunable, HSlider slider, Label value) in _rows)
+        var check = new CheckBox { Text = text, ButtonPressed = get() };
+        check.Toggled += on => set(on);
+        _resets.Add(() =>
         {
-            float original = tunable.Get(_defaults);
-            tunable.Set(_settings, original);
-            slider.SetValueNoSignal(original);
-            value.Text = Show(original);
-        }
-
-        _settings.AllowCrouchJump = _defaults.AllowCrouchJump;
-        _crouchJump.SetPressedNoSignal(_defaults.AllowCrouchJump);
-        _settings.OriginalPushZones = _defaults.OriginalPushZones;
-        _padsCatch.SetPressedNoSignal(_defaults.OriginalPushZones);
-        _settings.FallDamage = _defaults.FallDamage;
-        _fallDamage.SetPressedNoSignal(_defaults.FallDamage);
+            set(original);
+            check.SetPressedNoSignal(original);
+        });
+        return check;
     }
 }

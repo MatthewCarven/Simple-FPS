@@ -13,6 +13,7 @@ using SimpleFps.Core.Combat;
 using SimpleFps.Core.Movement;
 using SimpleFps.Core.Objects;
 using SimpleFps.Core.Sounds;
+using SimpleFps.Core.Weapons;
 using SimpleFps.Game.Player;
 using SimpleFps.Game.Ui;
 using SimpleFps.Game.World;
@@ -36,6 +37,7 @@ public partial class Main : Node
 {
     private const string DefaultMap = "ringbase";
     private const string TuningFile = "user://tuning.json";
+    private const string GunsFile = "user://guns.json";
     private const string OptionsFile = "user://options.json";
     private const int FramesBeforeShot = 150;
     private const int SmokeTestTicks = 240;
@@ -44,7 +46,7 @@ public partial class Main : Node
     private const ulong QuitBackstopMs = 3000;
 
     private const string Controls =
-        "WASD move, Space jump (hold to hop), Ctrl crouch, left mouse test recoil\n" +
+        "WASD move, Space jump (hold to hop), Ctrl crouch, left mouse fire, 1-0 or the wheel change gun\n" +
         "Tab tuning panel, R back to the start, V fly (Q/E down/up, Shift fast), Esc menu (Resume, Map list, Quit)\n" +
         "T flips between high-res and original textures";
 
@@ -56,6 +58,7 @@ public partial class Main : Node
     private readonly MapMessage _message = new();
     private readonly Hud _hud = new();
     private readonly MoveSettings _settings = LoadSettings();
+    private readonly Arsenal _arsenal = LoadArsenal();
     private readonly PlayerOptions _options = LoadOptions();
     private Label _status = null!;
     private MapCache _cache = null!;
@@ -102,7 +105,7 @@ public partial class Main : Node
             _ => _options.HighResTextures ? TextureSet.HighRes : TextureSet.Original,
         };
 
-        _panel.Build(_settings);
+        _panel.Build(_settings, _arsenal, _options);
         AddChild(_panel);
 
         _menu.Build();
@@ -157,7 +160,7 @@ public partial class Main : Node
                 FlipTextures(save: false);
             }
 
-            GD.Print(error is null && RunSmokeTest() && CheckSounds() ? "smoke test ok" : "smoke test failed");
+            GD.Print(error is null && RunSmokeTest() && CheckGuns() && CheckSounds() ? "smoke test ok" : "smoke test failed");
             QuitGame(error is null ? 0 : 1);
             return;
         }
@@ -306,6 +309,19 @@ public partial class Main : Node
         return FileAccess.Exists(path) ? MoveSettings.FromJson(FileAccess.ReadAllText(path)) : new MoveSettings();
     }
 
+    /// <summary>The built-in guns, with the tuning panel's numbers from last time on top.</summary>
+    private static Arsenal LoadArsenal()
+    {
+        Arsenal arsenal = Arsenal.Load();
+        string path = ProjectSettings.GlobalizePath(GunsFile);
+        if (FileAccess.Exists(path))
+        {
+            arsenal.ApplyTuning(FileAccess.ReadAllText(path));
+        }
+
+        return arsenal;
+    }
+
     private static PlayerOptions LoadOptions()
     {
         string path = ProjectSettings.GlobalizePath(OptionsFile);
@@ -350,6 +366,8 @@ public partial class Main : Node
         if (!_panel.IsOpen)
         {
             FileAccess.WriteAllText(ProjectSettings.GlobalizePath(TuningFile), _settings.ToJson());
+            FileAccess.WriteAllText(ProjectSettings.GlobalizePath(GunsFile), _arsenal.TuningToJson());
+            FileAccess.WriteAllText(ProjectSettings.GlobalizePath(OptionsFile), _options.ToJson());
         }
     }
 
@@ -440,7 +458,7 @@ public partial class Main : Node
 
             var world = new BspCollision(map.Collision);
             MapObjects objects = MapObjects.Spawn(map, world);
-            var sim = new Simulation(world, _settings, objects) { SpawnSpots = SpawnSpot.Read(map.Entities) };
+            var sim = new Simulation(world, _settings, objects, _arsenal) { SpawnSpots = SpawnSpot.Read(map.Entities) };
             SpawnSpot start = FindSpawn(sim.SpawnSpots, spawnFlag);
             _player = new LocalPlayer();
             AddChild(_player);
@@ -458,8 +476,11 @@ public partial class Main : Node
             _view.AddChild(standIns);
             _player.Ticked += standIns.Ticked;
             _player.GameEventHappened += standIns.Handle;
+            DamageNumbers numbers = DamageNumbers.Build(LocalPlayer.PlayerIndex, () => _options.DamageNumbers);
+            _view.AddChild(numbers);
+            _player.GameEventHappened += numbers.Handle;
             LocalPlayer player = _player;
-            _hud.Follow(() => player.Current);
+            _hud.Follow(() => player.Current, _arsenal, _settings);
             _sim = sim;
             _sounds = WorldSounds.Build(_content, _cacheFolder, map, sim.Sounds, objects.SoundFiles.Concat(Vitals.SoundFiles), objects.Links, i => i < sim.Players.Count ? sim.Players[i].Position : null);
             AddChild(_sounds);
@@ -565,7 +586,7 @@ public partial class Main : Node
     private bool RunSmokeTest()
     {
         var world = new BspCollision(_map!.Collision);
-        var sim = new Simulation(world, _settings, MapObjects.Spawn(_map, world));
+        var sim = new Simulation(world, _settings, MapObjects.Spawn(_map, world), _arsenal);
         sim.AddPlayer(_spawn);
         for (int i = 0; i < SmokeTestTicks; i++)
         {
@@ -575,6 +596,28 @@ public partial class Main : Node
         PlayerState s = sim.Players[0];
         GD.Print($"after {SmokeTestTicks} ticks of hopping: speed {s.FlatSpeed:F0}, at {s.Position}");
         return s.FlatSpeed > 1f;
+    }
+
+    /// <summary>
+    /// Fires the gun in hand once from the spawn, level, the way the spawn faces, in a simulation of
+    /// its own, so the hop above is untouched. Every pellet should end at the map's walls.
+    /// </summary>
+    private bool CheckGuns()
+    {
+        var world = new BspCollision(_map!.Collision);
+        var sim = new Simulation(world, _settings, MapObjects.Spawn(_map, world), _arsenal) { SpawnSpots = SpawnSpot.Read(_map.Entities) };
+        SpawnSpot start = sim.SpawnSpots.Count > 0 ? sim.SpawnSpots[0] : new SpawnSpot(_spawn, 0f);
+        sim.AddPlayer(start.Origin, start.Yaw);
+        sim.Tick([new MoveCommand(start.Yaw, 0, 0, 0)]);
+
+        ulong started = Time.GetTicksUsec();
+        sim.Tick([new MoveCommand(start.Yaw, 0, 0, 0, Attack: true)]);
+        ulong taken = Time.GetTicksUsec() - started;
+        PlayerState s = sim.Players[0];
+        string gun = s.Gun >= 0 ? sim.Arsenal.Guns[s.Gun].Name : "no gun";
+        int walls = sim.Shots.Count(l => l.HitWall);
+        GD.Print($"guns: {gun} fired {sim.Shots.Count} lines, {walls} ended at a wall, longest {sim.Shots.Select(l => SysVector3.Distance(l.From, l.To)).DefaultIfEmpty(0).Max():F0} units, tick took {taken / 1000.0:F2} ms");
+        return sim.Shots.Count > 0;
     }
 
     /// <summary>Listens from the spawn, and plays one sound through the simulation's events, which needs no window or speakers.</summary>

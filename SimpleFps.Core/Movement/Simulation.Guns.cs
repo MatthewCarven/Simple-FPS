@@ -1,0 +1,285 @@
+using System.Numerics;
+using SimpleFps.Core.Collision;
+using SimpleFps.Core.Combat;
+using SimpleFps.Core.Weapons;
+
+namespace SimpleFps.Core.Movement;
+
+/// <summary>
+/// Guns: carrying them, changing them, ammo, and firing. A new kind of gun plugs in at
+/// <see cref="Fire"/>, by its <see cref="GunBehaviour"/>; everything else here (the trigger, the
+/// rate, ammo, changing guns, recoil) is shared by every gun.
+/// </summary>
+public sealed partial class Simulation
+{
+    /// <summary>A gun takes a quarter second to come up, once the last shot has recovered (Matthew, 2026-12-07).</summary>
+    public const int RaiseTicks = GameInfo.TickRate / 4;
+
+    /// <summary>With every gun out of ammo, the trigger clicks this often while held.</summary>
+    public const int EmptyClickTicks = GameInfo.TickRate / 2;
+
+    /// <summary>What instant hits stop at: walls, doors and glass, but not the clip brushes that only stop players, and not water.</summary>
+    public const Contents ShotSolid = Contents.Solid | Contents.Window;
+
+    private readonly List<ShotLine> _shots = [];
+    private HitTally[] _tally = [];
+
+    /// <summary>Every gun and kind of ammo, with the numbers each shot reads as it's fired.</summary>
+    public Arsenal Arsenal { get; }
+
+    /// <summary>Every line an instant hit traced since the last tick began, for tracers and hit marks.</summary>
+    public IReadOnlyList<ShotLine> Shots => _shots;
+
+    /// <summary>Whether a gun can fire for this player now, ammo-wise: it never runs out, ammo is endless, or there's enough for a shot.</summary>
+    public bool HasAmmo(in PlayerState s, Gun gun) =>
+        gun.Ammo < 0 || Settings.EndlessAmmo || s.Ammo[gun.Ammo] >= gun.AmmoPerShot;
+
+    /// <summary>
+    /// Hands a player every gun that's built, with each kind of ammo at its starting amount, and the
+    /// lowest-numbered gun in their hand, ready. Until pickups (5c) this is how everyone spawns.
+    /// </summary>
+    private void Arm(ref PlayerState s)
+    {
+        s.GunsHeld = 0;
+        s.Ammo = default;
+        for (int k = 0; k < Arsenal.Ammo.Count; k++)
+        {
+            s.Ammo[k] = Arsenal.Ammo[k].Start;
+        }
+
+        Gun? first = null;
+        foreach (Gun gun in Arsenal.Guns)
+        {
+            if (gun.Ready)
+            {
+                s.GunsHeld |= 1 << gun.Index;
+                if (first is null || gun.Slot < first.Slot)
+                {
+                    first = gun;
+                }
+            }
+        }
+
+        s.Gun = first?.Index ?? -1;
+        s.NextGun = -1;
+        s.GunReady = 0f;
+        s.RaiseTicks = 0;
+    }
+
+    /// <summary>
+    /// The trigger and the number keys, once a tick, before the player moves, so a shot's kick is
+    /// felt in the same tick. A held trigger fires again as soon as the gun has recovered.
+    /// </summary>
+    private void UseGun(int i, ref PlayerState s, in MoveCommand cmd)
+    {
+        if (!cmd.Attack)
+        {
+            s.HoldFire = false;
+        }
+
+        AskForGun(ref s, cmd);
+
+        // A change waits for the last shot to recover, then the new gun takes a moment to come up.
+        if (s.NextGun >= 0 && s.GunReady < 1f)
+        {
+            s.Gun = s.NextGun;
+            s.NextGun = -1;
+            s.RaiseTicks = RaiseTicks;
+        }
+
+        bool raising = s.RaiseTicks > 0;
+        if (raising)
+        {
+            s.RaiseTicks--;
+        }
+
+        // Ready means the next shot falls due within this tick; what's left of a tick carries over.
+        if (cmd.Attack && !s.HoldFire && !raising && s.GunReady < 1f && s.Gun >= 0)
+        {
+            Gun gun = Arsenal.Guns[s.Gun];
+            if (HasAmmo(s, gun))
+            {
+                if (gun.Ammo >= 0 && !Settings.EndlessAmmo)
+                {
+                    s.Ammo[gun.Ammo] -= gun.AmmoPerShot;
+                }
+
+                Fire(i, ref s, gun, cmd);
+                s.GunReady += gun.TicksBetweenShots;
+            }
+            else
+            {
+                // Out: a click, and the next gun up with ammo comes up. With none, it clicks on.
+                _events.Add(new GameEvent(GameEventKind.Empty, i, Gun: gun.Index));
+                int next = NextUsable(s, s.Gun, 1);
+                if (next >= 0 && next != s.Gun)
+                {
+                    s.NextGun = next;
+                }
+                else
+                {
+                    s.GunReady = EmptyClickTicks;
+                }
+            }
+        }
+
+        s.GunReady = MathF.Max(s.GunReady - 1f, 0f);
+    }
+
+    /// <summary>A number key asks for the gun in its slot; the wheel for the next one along, either way, round and round.</summary>
+    private void AskForGun(ref PlayerState s, in MoveCommand cmd)
+    {
+        int wanted = -1;
+        if (cmd.Pick is >= 1 and <= Arsenal.Slots)
+        {
+            if (Arsenal.InSlot(cmd.Pick) is { } gun && Usable(s, gun))
+            {
+                wanted = gun.Index;
+            }
+        }
+        else if (cmd.Cycle != 0)
+        {
+            wanted = NextUsable(s, s.NextGun >= 0 ? s.NextGun : s.Gun, Math.Sign(cmd.Cycle));
+        }
+
+        if (wanted < 0)
+        {
+            return;
+        }
+
+        // Asking for the gun in hand calls off a change still waiting.
+        s.NextGun = wanted == s.Gun ? -1 : wanted;
+    }
+
+    /// <summary>A gun can be changed to if it's built, carried and has ammo for a shot.</summary>
+    private bool Usable(in PlayerState s, Gun gun) => gun.Ready && s.Holds(gun.Index) && HasAmmo(s, gun);
+
+    /// <summary>
+    /// The next usable gun after <paramref name="from"/> by slot, going up or down and round, or
+    /// -1 if there's none. Coming all the way round to <paramref name="from"/> counts.
+    /// </summary>
+    private int NextUsable(in PlayerState s, int from, int way)
+    {
+        int slot = from >= 0 ? Arsenal.Guns[from].Slot : (way > 0 ? 0 : Arsenal.Slots + 1);
+        for (int step = 1; step <= Arsenal.Slots; step++)
+        {
+            int next = ((slot - 1 + (way * step)) % Arsenal.Slots + Arsenal.Slots) % Arsenal.Slots + 1;
+            if (Arsenal.InSlot(next) is { } gun && Usable(s, gun))
+            {
+                return gun.Index;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// One shot, ammo already paid. Each kind of gun fires its own way, then every gun kicks its
+    /// shooter straight back along their aim (Matthew, 2026-12-07), so shooting down mid-air lifts
+    /// you. 5b's flying rounds go in this switch.
+    /// </summary>
+    private void Fire(int shooter, ref PlayerState s, Gun gun, in MoveCommand cmd)
+    {
+        switch (gun.Behaviour)
+        {
+            case GunBehaviour.Instant:
+                FireInstant(shooter, s, gun, cmd);
+                break;
+
+            default:
+                throw new InvalidOperationException($"{gun.Id} is marked ready, but nothing fires a {gun.Behaviour} yet.");
+        }
+
+        PlayerMove.AddKick(ref s, -cmd.Look, gun.Kick, Settings.RecoilTopSpeed);
+        _events.Add(new GameEvent(GameEventKind.Fired, shooter, Point: s.Position + (Vector3.UnitZ * s.EyeHeight), Gun: gun.Index));
+    }
+
+    /// <summary>
+    /// Pellets or a bullet from the eye, each straying in an oval around the aim by the
+    /// simulation's own dice, so a server and its clients agree. Each stops at the nearest wall,
+    /// door or body. Everyone hit is hurt once for the whole shot, with every pellet's damage and
+    /// push added up, so a shotgun blast is one cry and one damage number (Matthew, 2026-12-07).
+    /// </summary>
+    private void FireInstant(int shooter, in PlayerState s, Gun gun, in MoveCommand cmd)
+    {
+        Vector3 eye = s.Position + (Vector3.UnitZ * s.EyeHeight);
+        Vector3 forward = cmd.Look;
+        Vector3 right = cmd.FlatRight;
+        Vector3 up = Vector3.Cross(right, forward);
+
+        if (_tally.Length < _players.Count)
+        {
+            _tally = new HitTally[_players.Count];
+        }
+
+        Array.Clear(_tally);
+        for (int p = 0; p < gun.Pellets; p++)
+        {
+            float turn = NextFraction();
+            float @out = NextFraction();
+            Vector3 line = InstantHit.Stray(forward, right, up, gun.SpreadWide, gun.SpreadHigh, turn, @out);
+            ShotLine shot = TraceShot(shooter, gun.Index, eye, line, gun.Range);
+            _shots.Add(shot);
+            if (shot.Target >= 0)
+            {
+                ref HitTally hits = ref _tally[shot.Target];
+                hits.Count++;
+                hits.Ways += line;
+                hits.Points += shot.To;
+            }
+        }
+
+        for (int target = 0; target < _players.Count; target++)
+        {
+            HitTally hits = _tally[target];
+            if (hits.Count == 0)
+            {
+                continue;
+            }
+
+            Vector3 way = hits.Ways.LengthSquared() > 0f ? Vector3.Normalize(hits.Ways) : forward;
+            Hurt(target, new Damage(gun.Damage * hits.Count, way, gun.Push * hits.Count, DamageCause.Gun, shooter, hits.Points / hits.Count, gun.Index));
+        }
+    }
+
+    /// <summary>
+    /// One line from <paramref name="from"/>: it stops at the world and its moving things, or at the
+    /// nearest body other than the shooter's. The dead are hit too, so bodies get knocked about.
+    /// </summary>
+    private ShotLine TraceShot(int shooter, int gun, Vector3 from, Vector3 line, float range)
+    {
+        TraceResult wall = _shotWorld.Trace(from, from + (line * range), Vector3.Zero, Vector3.Zero, ShotSolid);
+        float reach = wall.Fraction * range;
+        int target = -1;
+        Vector3 normal = wall.Normal;
+        for (int j = 0; j < _players.Count; j++)
+        {
+            if (j == shooter)
+            {
+                continue;
+            }
+
+            PlayerState other = _players[j];
+            if (InstantHit.LineMeetsBox(from, line, reach, other.Position + other.Mins, other.Position + other.Maxs, out float distance, out Vector3 face))
+            {
+                reach = distance;
+                target = j;
+                normal = face;
+            }
+        }
+
+        bool hitWall = target < 0 && wall.Hit;
+        return new ShotLine(shooter, gun, from, from + (line * reach), target, hitWall, normal, hitWall ? wall.Surface : default, hitWall ? wall.Model : 0);
+    }
+
+    /// <summary>A die from 0 up to 1, from the simulation's own dice.</summary>
+    private float NextFraction() => (Next() >> 8) * (1f / (1 << 24));
+
+    /// <summary>What one shot did to one player, added up over its pellets.</summary>
+    private struct HitTally
+    {
+        public int Count;
+        public Vector3 Ways;
+        public Vector3 Points;
+    }
+}
