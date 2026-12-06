@@ -1018,3 +1018,10 @@ button, or walked into its trigger) crushes whoever blocks it, and the kill is t
 crushers (trains, spinning things and crusher doors with damage set) hurt as already planned. He added that
 someone only partly in the way takes only part of the damage, scaled by how much of their body is pressed on.
 TODO's 5d list and PLAN.md's map objects row say so. Nothing built: it's 5d's.
+
+## 2026-12-07: milestone 5a merged
+
+Matthew asked for 5a on master. Master had one commit of its own since 5a began (the hand grenades note), so it
+was merged into `claude/5a-guns-a65c7f` first, cleanly (PLAN.md and TODO.md only), and master then fast-forwarded
+to it. 510 tests pass on the merged result, and the build has no warnings; nothing but those two files changed
+from what was tested and smoke-run. Not pushed. 5b and 5c can start from master.
