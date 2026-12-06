@@ -675,3 +675,29 @@ All three parts are on `master`, each checked from the planning session before m
 Still open from milestone 4 are Matthew's hand checks in TODO.md (a lift launch, walking off the train, the swinging
 door, doors cutting sound off, the view while riding, the teleporter pad's brightness). Milestone 5, guns, is next,
 and it carries everything that needs a shot or does damage.
+
+## 2026-12-06: milestone 5 planned
+
+Planned with Matthew in one round of questions. He took every recommendation:
+- Five guns to start, one per kind, all our own designs: a sidearm, a spread gun, a fast energy gun with glowing
+  rounds, a blast launcher and a long-range precision gun. The maps' nine common weapon spots each hand out the
+  nearest of the five.
+- Stand-in players to shoot at until bots arrive: idle players with health at other spawn spots, on the same
+  player code bots will use.
+- The sidearm never runs out, so steering by recoil is always there. Every other gun uses the maps' ammo pickups.
+- Pickups are our own glowing, colour-coded shapes, and there's no gun on screen yet.
+
+Not asked, so my calls, each easy to change: your own blasts hurt you at half strength and fall damage is off
+(both panel settings, to be tuned by hand); armour soaks part of each hit; you carry every gun you pick up;
+power-ups wait.
+
+Counted across the 354 deathmatch maps. Nine weapon spots are common, from rocket launcher (311 maps) down to BFG
+(89), and another 21 kinds from other games' add-ons turn up in 3 maps or fewer. About 8,700 ammo pickups, 5,000
+health and 2,900 armour are placed. 5 maps have no weapon spots at all, and 34 have only one kind. Quad is in 158
+maps. `content/sound/weapons`, `items` and `player` hold placeholder sounds for all of it. The only weapon and item
+models are in the high-res pack: 45 remakes of Quake 2's, named `.md2` but MD3 inside, so they'd need a reader of
+their own and replacing before shipping. That's why pickups are our own shapes.
+
+Split into three sessions. 5a builds health, damage, the stand-ins, the five guns, their lights and sounds and a
+plain HUD, and gets tuned by hand. Then 5b (pickups) and 5c (map things that need damage) run side by side in
+worktrees, since both only need 5a's health and damage and touch different files.

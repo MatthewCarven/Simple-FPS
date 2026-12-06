@@ -114,12 +114,62 @@ zones 40, relays 24, hurt zones 23, `func_wall` 65, ambient sound spots (`target
       ignored it.
 
 ## Milestone 5
-- [ ] The map objects that need damage: buttons you shoot (`health` key), `func_explosive`, crushing
-      (`dmg` key), hurt zones (kept by 4b in `MapObjects.HurtZones`, with their damage and flags).
-      4c lists what waits: 88 buttons, 207 doors and most secret doors open to a shot (`func_door_secret`
-      with no name always does). A `func_wall` that appears on someone should kill them, as the
-      original's did; for now movement pushes them out.
-- [ ] Telefrags: arriving through a teleporter onto someone.
+Agreed 2026-12-06. Three sessions: 5a first, then 5b and 5c side by side in worktrees, since both need 5a's
+health and damage.
+
+Out of the 354 deathmatch maps, by maps: weapon spots are rocket launcher 311, railgun 290, super shotgun 282,
+chaingun 281, grenade launcher 271, machinegun 255, hyperblaster 185, shotgun 167 and BFG 89. Ammo: rockets
+302, bullets 298, shells 297, slugs 277, grenades 267, cells 219. Health: large 263, mega 225, normal 218,
+small 156. Armour: combat 240, shards 187, body 173, jacket 155. 5 maps have no weapon spots, and 34 have
+only one kind.
+
+5a, health and guns:
+- [ ] Health, damage, dying and respawning, all judged in the simulation.
+- [ ] Stand-in players (Matthew): idle players at other spawn spots, with health. Hits and blasts knock them
+      about, and they die and respawn. They're ordinary players with no input, so bots can take them over at
+      milestone 6. Drawn as a plain shape until models arrive.
+- [ ] Five guns as data files, our own designs (Matthew): a sidearm (instant hit, you spawn with it), a
+      spread gun (instant hit, many pellets, one hard kick), a fast energy gun (glowing rounds, steady
+      recoil), a blast launcher (a round that explodes, shoving and hurting everyone near, you included) and
+      a long-range precision gun (instant hit, slow, hits hard, kicks hard).
+- [ ] Recoil pushes the shooter, hits push the target, and blasts shove everyone in reach. Replaces the test
+      gun on left mouse.
+- [ ] Ammo for every gun but the sidearm, which never runs out (Matthew). Until 5b's pickups you spawn
+      holding all five with ammo, and a panel switch gives endless ammo for testing.
+- [ ] Switching guns: number keys and the mouse wheel.
+- [ ] Long shots walk the map's tree along the line (moved from Later), and hit moving things and players.
+      The current search uses a box around the whole trace, which is slow across a big map.
+- [ ] Moving lights on energy rounds, muzzle flashes and explosions: small, no shadows.
+- [ ] A plain HUD: health, armour, ammo and a crosshair.
+- [ ] Sounds for firing, hits, blasts, pain and death, from `content/sound` as placeholders.
+- [ ] Panel settings whose starting values are my call, not asked: your own blasts hurt you at half
+      strength, fall damage is off, and each gun's damage, kick and push.
+- [ ] Matthew: tune by hand, including how fast recoil alone can take you (PLAN.md, open items).
+
+5b, pickups (after 5a):
+- [ ] The maps' weapon, ammo, health and armour spots, drawn as our own glowing, colour-coded shapes
+      (Matthew), with pickup and respawn sounds. They come back after a while.
+- [ ] Each common weapon spot hands out the nearest of the five guns (Matthew): shotgun and super shotgun
+      the spread gun; machinegun, chaingun and hyperblaster the energy gun; rocket launcher, grenade launcher
+      and BFG the blast launcher; railgun the precision gun. Ammo spots feed the matching gun.
+- [ ] You spawn with only the sidearm, and carry every gun you pick up (my call, not asked).
+- [ ] Armour soaks part of each hit until it's used up (my call, not asked).
+- [ ] The keys pickups carry: `team` (one of a group appears), `targetname` (appears when triggered) and
+      `spawnflags`.
+- [ ] Rare spots from other games' add-ons (21 weapon kinds, each in 3 maps or fewer, plus their ammo and
+      items) are listed in each map's log, not built.
+
+5c, map things that need damage (after 5a):
+- [ ] Buttons you shoot (`health` key), doors that open to a shot, and secret doors with no name. 4c lists
+      what waits: 88 buttons, 207 doors and most secret doors.
+- [ ] Walls that break (`func_explosive`, 63 across all maps) and exploding barrels (`misc_explobox`, 14 in 5
+      deathmatch maps).
+- [ ] Crushing (`dmg` key): the trains, spinning things and doors that wait for you now hurt while they press.
+- [ ] Hurt zones (kept by 4b in `MapObjects.HurtZones`, with their damage and flags), lava and slime.
+- [ ] Telefrags: arriving through a teleporter onto someone. A `func_wall` that appears on someone kills
+      them, as the original's did; for now movement pushes them out.
+- [ ] If time allows: `target_laser` (89 in 15 maps), `target_blaster` (101 in 13) and `target_explosion`
+      (28 in 6).
 
 ## Milestone 6
 - [ ] Bake MD2 models (moved from milestone 3).
@@ -143,11 +193,12 @@ zones 40, relays 24, hurt zones 23, `func_wall` 65, ambient sound spots (`target
       doors and walls flip to their texture's next frames when used (flags 8 and 16, `ANIMATED`).
 - [ ] 33 maps are missing at least one texture. Most missing names are `gothic_*`, so check whether
       those maps came from another game's texture set.
-- [ ] Lava and slime do nothing yet. Add damage when health exists.
 - [ ] Push zones aimed at a target, a feature of a later game (`q2dm1_mcp`'s two). They push along their
       angle for now, as the original did. It's an edit of an original level, so low priority.
-- [ ] Long traces, such as hitscan weapons, should walk the map's tree along the line. The current
-      search uses a box around the whole trace, which is fine for movement but slow across a big map.
+- [ ] Power-ups wait (my call at milestone 5's planning, not asked). By deathmatch maps: quad 158,
+      backpack 101, adrenaline 74, silencer 40, invulnerability 39, power shield 37, bandolier 30. Each
+      map's log lists them until then.
+- [ ] A gun on screen. Left out at milestone 5 (Matthew): the only models to hand aren't ours.
 - [ ] Unzip or read `textures/1492.zip` and `textures/alk09.zip`.
 - [ ] Decide what to do with the stray files: `.pk`, `.sfk`, `.old`, `.bad`, `.tmp`.
 - [ ] Map bakes aren't compressed: 639 MB if every map is baked, against 389 MB of `.bsp` files. Compress

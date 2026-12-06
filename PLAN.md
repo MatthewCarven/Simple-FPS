@@ -20,6 +20,7 @@ instead of snagging on them, and every shot and blast shoves you about.
 | Pushes | Every explosion shoves you. Gunfire pushes both shooter and target a little, so your own gun steers you mid-hop. |
 | Map objects | Agreed 2026-11-25. Teleporters keep your speed, turned to face the exit, where the original stopped you dead. Jumping off a moving lift or train keeps its speed, so lift launches and train surfing are tricks. Teleporters get our own glowing pad, since the original's model isn't ours. Sounds come in with map objects instead of waiting for guns. Settled by hand at 4b: a push zone only takes hold of you on its own floor or while you're moving up through it, so you can fall past a jump pad, and a jump pad keeps your speed while you hold a movement key. A tuning panel switch brings back the original's push zones. Settled at 4c: doors and lifts back off when you're in their way, while trains, spinning things, crusher doors and doors that never close wait for you to move, until damage exists. Leaving a moving thing keeps all of its speed whichever way you leave it, and landing on one takes its flat speed off yours. A spinning floor carries you round without turning your view. |
 | Sounds | Agreed 2026-11-25 (4a). Looping sounds fade as in the original, full volume within 80 units and silent by about 413, whatever the map's keys say, since that's what the maps' authors heard. One-off sounds follow the map's attenuation and volume. Both are cut off as in the original: loops by the map's visibility data from around your eye and a 400-unit limit, one-offs by what can be heard from their spot. Closed doors cut both off through the map's areas (4c). A triggered sound spot whose file has a cue point loops on for good once set off, as in the original (4c). |
+| Guns | Agreed 2026-12-06. Five guns to start, one per kind, all our own designs: a sidearm, a spread gun, a fast energy gun with glowing rounds, a blast launcher and a long-range precision gun. The maps' nine common weapon spots each hand out the nearest of the five. The sidearm never runs out, so steering by recoil is always there; every other gun uses the maps' ammo pickups. Until bots arrive, stand-in players with health stand at other spawn spots to be shot, knocked about and respawned. Pickups are our own glowing, colour-coded shapes, and there's no gun on screen yet: the only models to hand are a pack's remakes of Quake 2's, which aren't ours to ship. |
 | Server movement | Agreed 2026-11-08. Each server owns its movement settings, and only its host (or admins they name) can change them. A change is announced to everyone at once and takes effect at the next round. The announcement carries a picture the game draws itself: a jump run with the old numbers and the new, both arcs drawn, plus the old and new values. Servers with changed movement get a badge and a one-line summary, like "low gravity, fast run", in the server list. |
 | Lighting | Cheap. Each map's own baked light, plus small moving lights on energy rounds, muzzle flashes and explosions. |
 | Textures | Maps keep their look. High-res swapped in where names match, otherwise the original or a stand-in. A per-map file can override any of it. A switch flips between high-res and the originals (2026-11-24). Original textures stay smooth, as now, not pixelated. Skies are each map's own, and a high-res sky only swaps in if it's the original redrawn (2026-11-24). |
@@ -50,6 +51,9 @@ instead of snagging on them, and every shot and blast shoves you about.
   paths the maps ask for. It covers 1,469 of the 4,527 names, including every texture in `q2duel5`
   and `q2rdm10`. 49 maps are fully covered. It also holds models, icons and 9 skies. Only `night1` is a
   remake of its original; `unit1_` to `unit9_` are one mountain range in two tints (found at 3b).
+- The pack's models (`pak95_v_models`, `pak97_models`) are remakes of Quake 2's weapons and items: 45 files
+  named `.md2` that are really MD3 inside, as its readme says. Not used: pickups are our own shapes (found
+  2026-12-06). `pak98_pics` holds HUD icons and numbers, also remakes, also not used.
 - `content/qpakman-master` is a GPL pak file tool. We read loose files, so we don't need it, and its
   code mustn't be copied into this project.
 - WAL textures hold no colours of their own. `content/palette.act` holds the palette, taken from the
@@ -147,8 +151,11 @@ Each is about one session, and each ends in something you can run.
    door or lift backs off. Monsters in single-player maps are ignored. 4b (triggers, teleporters, push
    and hurt zones) built 2026-11-25, and tried by hand on `q2pduel1`. 4c (doors, lifts, buttons, trains,
    spinning things, walls, pools, their sounds, and closed doors cutting sound off) built 2026-11-26.
-5. **Guns.** A few weapons, damage, knockback, recoil, energy round lights, pickups placed from the map's own item spots.
-   Also the map objects that need damage: buttons you shoot, walls that break, crushing, hurt zones.
+5. **Guns.** Five guns of our own design, health, damage, knockback, recoil, energy round lights, and pickups
+   placed from the map's own item spots, with stand-in players to shoot at until bots arrive. Also the map
+   objects that need damage: buttons you shoot, walls that break, crushing, hurt zones, lava and slime.
+   Planned 2026-12-06 as three sessions: 5a health and guns, then 5b pickups and 5c map damage side by side.
+   Power-ups wait.
 6. **Bots.** Paths generated at bake time, then a real deathmatch. This is the first full game. MD2 models
    are baked here, for the bots' bodies.
 7. **Online.** Split the server off properly, add prediction, play between the laptop and the desktop.
@@ -185,4 +192,5 @@ Each is about one session, and each ends in something you can run.
   physics it shortens your body in mid-air to fit low openings, and doesn't lift your legs.
 - Hopping keeps speed but never gains it, so going faster than a run comes from blasts, recoil and jump
   pads. How fast recoil alone can take you gets decided once it's playable.
-- How many weapons the normal game has, compared with Destruction mode. Decide at milestone 5.
+- How many weapons the normal game has, compared with Destruction mode. Five to start (2026-12-06). Whether
+  the normal game ends up with more gets decided after playing them.
