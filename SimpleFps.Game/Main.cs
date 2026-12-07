@@ -448,7 +448,7 @@ public partial class Main : Node
     /// <summary>Your shot hurt someone else: a tick only you hear, once a shot however many it hit, unless it's switched off.</summary>
     private void TickOnHit(GameEvent e, WorldSounds sounds)
     {
-        if (e.Kind == GameEventKind.Hurt && e.Cause is DamageCause.Gun or DamageCause.Blast && e.Other == LocalPlayer.PlayerIndex && e.Player != LocalPlayer.PlayerIndex && _options.HitSound)
+        if (e.Kind == GameEventKind.Hurt && e.Cause is DamageCause.Gun or DamageCause.Blast or DamageCause.Flash && e.Other == LocalPlayer.PlayerIndex && e.Player != LocalPlayer.PlayerIndex && _options.HitSound)
         {
             sounds.PlayHere(HitSound, HitSoundVolume);
         }
@@ -668,8 +668,9 @@ public partial class Main : Node
 
     /// <summary>
     /// Flies the round just fired until it stops, drawing each tick, so a flying gun's round, light
-    /// and blast run without a window. A bolt or rocket should stop at the map's walls, as every
-    /// pellet does, and a grenade go off wherever its fuse runs out.
+    /// and blast run without a window. A bolt, rocket or the big blast's ball should stop at the
+    /// map's walls, as every pellet does, and a grenade go off wherever its fuse runs out. A gun that
+    /// winds up is waited for first.
     /// </summary>
     private bool CheckRound(Simulation sim, Gun gun, string held, ulong firstTick)
     {
@@ -681,8 +682,14 @@ public partial class Main : Node
         drawn = Math.Max(drawn, effects.FlyingCount);
         int sounds = sim.Sounds.Waiting;
         sim.Sounds.TakeWaiting(new List<SoundEvent>());
-        while (sim.Rounds.Count > 0 && ticks < Simulation.RoundLifeTicks)
+        int windUp = 0;
+        while ((sim.Rounds.Count > 0 || sim.WindUpTicksLeft(0) > 0) && ticks < Simulation.RoundLifeTicks * 2)
         {
+            if (sim.WindUpTicksLeft(0) > 0)
+            {
+                windUp++;
+            }
+
             sim.Tick([new MoveCommand(sim.Players[0].Yaw, 0, 0, 0)]);
             ticks++;
             effects.Ticked();
@@ -696,9 +703,11 @@ public partial class Main : Node
         int blasts = effects.BlastCount;
         int sparks = effects.SparkCount;
         int scorches = effects.ScorchCount;
+        int tendrils = effects.TendrilCount;
         effects.QueueFree();
         string where = stop is { } i ? $"stopped at {(i.HitWall ? "a wall" : i.Target >= 0 ? "a body" : "nothing")} {SysVector3.Distance(i.Point, sim.Players[0].Position):F0} units away" : "never stopped";
-        GD.Print($"guns: {held} fired a round that flew {ticks} ticks and {where}, first tick took {firstTick / 1000.0:F2} ms, {drawn} drawn, {blasts} blasts, {sparks} sparks and {scorches} scorches drawn, {sounds} sounds");
+        string wound = windUp > 0 ? $"wound up {windUp} ticks, then " : "";
+        GD.Print($"guns: {held} {wound}fired a round that flew {ticks - windUp} ticks and {where}, first tick took {firstTick / 1000.0:F2} ms, {drawn} drawn, {blasts} blasts, {sparks} sparks, {scorches} scorches and {tendrils} tendrils drawn, {sounds} sounds");
         return stop is { } s && (s.HitWall || gun.Falls) && (gun.Blasts ? blasts == 1 : sparks == 1);
     }
 

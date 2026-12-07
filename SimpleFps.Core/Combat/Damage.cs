@@ -12,11 +12,17 @@ public enum DamageCause
 
     /// <summary>A round going off nearby (5b). Your own hurt you and shove you by the shares set on the panel.</summary>
     Blast,
+
+    /// <summary>The big blast's ball draining someone it can see as it flies (5b).</summary>
+    Drain,
+
+    /// <summary>The big blast's flash, hurting everyone it can see as its ball bursts (5b).</summary>
+    Flash,
 }
 
 /// <summary>
 /// One hurt to one player, handed to <see cref="Movement.Simulation.Hurt"/>. Everything that does
-/// damage goes through there: guns and falls now, and blasts and the map's hurt zones later.
+/// damage goes through there: guns, blasts and falls now, and the map's hurt zones later.
 /// </summary>
 /// <param name="Amount">Health to take away. Fractions round to the nearest whole point; nothing below a half hurts.</param>
 /// <param name="Direction">Which way it shoves, as a unit vector, or zero for no shove.</param>

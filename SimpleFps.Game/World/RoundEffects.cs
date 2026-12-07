@@ -14,7 +14,9 @@ namespace SimpleFps.Game.World;
 /// after each tick and moved part way between ticks, as the camera is. Each round carries the small
 /// light its gun's data asks for, casting no shadow. A rocket trails smoke; a bolt is a glowing
 /// streak in its light's colour that sparks where it stops; a grenade is a small dark ball trailing
-/// faint smoke while it flies. A blast is a quick fiery ball with a bright flash and leaves a
+/// faint smoke while it flies; the big blast's ball is a big throbbing glow in its light's colour,
+/// with a crackling line to everyone it's draining, and a brief one to everyone its flash strikes
+/// as it bursts. A blast is a quick fiery ball with a bright flash and leaves a
 /// scorch on the wall or floor. There's no gun on screen yet, so
 /// a round is drawn leaving from where a gun at the hip would be and closes onto its true line,
 /// the eye's, within a tenth of a second. Display only: nothing here touches the simulation.
@@ -39,6 +41,22 @@ public partial class RoundEffects : Node3D
 
     /// <summary>A grenade slower than this, rolling or at rest, trails no smoke.</summary>
     private const float GrenadeSmokeSpeed = 100f;
+
+    private const float BallRadius = 10f;
+    private const float BallCoreShare = 0.45f;
+    private const float BallGlowFade = 0.45f;
+
+    /// <summary>The big blast's ball swells and shrinks by this share of its size, this many times a second.</summary>
+    private const float BallThrob = 0.12f;
+
+    private const float BallThrobsPerSecond = 1.5f;
+
+    private const float TendrilRadius = 0.7f;
+    private const float FlashTendrilRadius = 1.5f;
+    private const float FlashTendrilSeconds = 0.35f;
+
+    /// <summary>A tendril's middle wanders off its straight line by up to this share of its length, anew each frame, so it crackles.</summary>
+    private const float TendrilWander = 0.08f;
 
     private const float SparkSeconds = 0.15f;
     private const float SparkSize = 10f;
@@ -69,8 +87,13 @@ public partial class RoundEffects : Node3D
     private readonly List<Fading> _smoke = new();
     private readonly List<Fading> _blasts = new();
     private readonly Queue<Scorch> _scorches = new();
+    private readonly List<Tendril> _drains = new();
+    private readonly List<FlashTendril> _flashes = new();
+    private readonly List<MeshInstance3D> _segments = new();
+    private readonly Random _crackle = new();
     private Simulation _sim = null!;
-    private readonly Dictionary<int, StandardMaterial3D> _boltLooks = new();
+    private readonly Dictionary<int, StandardMaterial3D> _glowLooks = new();
+    private CylinderMesh _segment = null!;
     private CapsuleMesh _rocket = null!;
     private CapsuleMesh _bolt = null!;
     private StandardMaterial3D _grenadeLook = null!;
@@ -93,6 +116,9 @@ public partial class RoundEffects : Node3D
     /// <summary>Scorches on the walls now.</summary>
     public int ScorchCount => _scorches.Count;
 
+    /// <summary>The big blast's tendrils drawn since this was built, a tick each, for the log.</summary>
+    public int TendrilCount { get; private set; }
+
     public static RoundEffects Build(Simulation sim)
     {
         var effects = new RoundEffects { Name = "RoundEffects", _sim = sim };
@@ -101,6 +127,7 @@ public partial class RoundEffects : Node3D
         effects._grenadeLook = new StandardMaterial3D { AlbedoColor = GrenadeColour, Roughness = 0.6f };
         effects._quad = new QuadMesh { Size = Vector2.One };
         effects._ball = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 16, Rings = 8 };
+        effects._segment = new CylinderMesh { TopRadius = 1f, BottomRadius = 1f, Height = 1f, RadialSegments = 6, Rings = 1 };
         effects._rocketLook = Glowing(RocketColour);
         effects._smokeLook = new StandardMaterial3D
         {
@@ -161,6 +188,20 @@ public partial class RoundEffects : Node3D
                 AddSpark(impact, gun);
             }
         }
+
+        _drains.Clear();
+        foreach (Tendril tendril in _sim.Tendrils)
+        {
+            TendrilCount++;
+            if (tendril.Flash)
+            {
+                _flashes.Add(new FlashTendril(tendril, 0f));
+            }
+            else
+            {
+                _drains.Add(tendril);
+            }
+        }
     }
 
     public override void _Process(double delta)
@@ -177,6 +218,38 @@ public partial class RoundEffects : Node3D
             {
                 body.Basis = Along(flying.Way, flying.Radius);
             }
+            else if (flying.Body is { } ball && flying.Throb > 0f)
+            {
+                float swell = 1f + (BallThrob * MathF.Sin(flying.Age * BallThrobsPerSecond * MathF.Tau));
+                ball.Scale = Vector3.One * (flying.Throb * swell);
+            }
+        }
+
+        // The drain's tendrils leave the ball where it's drawn now; the flash's stay where it burst, thinning as they fade.
+        int used = 0;
+        foreach (Tendril tendril in _drains)
+        {
+            Vector3 from = _flying.TryGetValue(tendril.Round, out Flying? source) ? source.Node.Position : MapView.ToGodot(tendril.From);
+            DrawTendril(ref used, tendril.Gun, from, MapView.ToGodot(tendril.To), TendrilRadius, 0f);
+        }
+
+        for (int i = _flashes.Count - 1; i >= 0; i--)
+        {
+            FlashTendril f = _flashes[i] with { Age = _flashes[i].Age + dt };
+            float t = f.Age / FlashTendrilSeconds;
+            if (t >= 1f)
+            {
+                _flashes.RemoveAt(i);
+                continue;
+            }
+
+            _flashes[i] = f;
+            DrawTendril(ref used, f.Tendril.Gun, MapView.ToGodot(f.Tendril.From), MapView.ToGodot(f.Tendril.To), FlashTendrilRadius * (1f - t), t);
+        }
+
+        for (int i = used; i < _segments.Count; i++)
+        {
+            _segments[i].Visible = false;
         }
 
         for (int i = _smoke.Count - 1; i >= 0; i--)
@@ -240,17 +313,34 @@ public partial class RoundEffects : Node3D
         (Mesh? mesh, Material? look, float radius) = gun.Behaviour switch
         {
             GunBehaviour.Rocket => ((Mesh?)_rocket, (Material?)_rocketLook, RocketRadius),
-            GunBehaviour.Bolt => (_bolt, BoltLook(gun), BoltRadius),
+            GunBehaviour.Bolt => (_bolt, GlowLook(gun), BoltRadius),
             GunBehaviour.Grenade => (_ball, _grenadeLook, 0f),
+            GunBehaviour.Ball => (_ball, GlowLook(gun), 0f),
             _ => (null, null, 0f),
         };
         MeshInstance3D? body = null;
+        float throb = 0f;
         if (mesh is not null)
         {
             body = new MeshInstance3D { Mesh = mesh, MaterialOverride = look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             if (gun.Falls)
             {
                 body.Scale = Vector3.One * (Simulation.GrenadeRadius / MapView.MapUnitsPerGodotUnit);
+            }
+            else if (gun.Behaviour == GunBehaviour.Ball)
+            {
+                // A soft glow round a paler, brighter core, swelling and shrinking as it goes.
+                throb = BallRadius / MapView.MapUnitsPerGodotUnit;
+                body.Scale = Vector3.One * throb;
+                body.Transparency = BallGlowFade;
+                Color colour = gun.RoundLight is { } tint ? ToColour(tint.Colour) : Colors.White;
+                body.AddChild(new MeshInstance3D
+                {
+                    Mesh = _ball,
+                    MaterialOverride = Glowing(colour.Lerp(Colors.White, 0.7f)),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                    Scale = Vector3.One * BallCoreShare,
+                });
             }
 
             node.AddChild(body);
@@ -277,7 +367,7 @@ public partial class RoundEffects : Node3D
         }
 
         // The round's own line starts at the eye, a tick back from where it is now.
-        return new Flying(node, body) { Before = round.From, After = round.From, FromMuzzle = muzzle - round.From, Way = round.Velocity, Radius = radius };
+        return new Flying(node, body) { Before = round.From, After = round.From, FromMuzzle = muzzle - round.From, Way = round.Velocity, Radius = radius, Throb = throb };
     }
 
     private void AddSmoke(SysVector3 at, float size)
@@ -294,17 +384,73 @@ public partial class RoundEffects : Node3D
         _smoke.Add(new Fading(mesh, null, size, 0f, SmokeSeconds, 0f, 0f));
     }
 
-    /// <summary>A bolt's look: its light's colour, paler towards the middle, glowing.</summary>
-    private StandardMaterial3D BoltLook(Gun gun)
+    /// <summary>A round's glowing look, for a bolt, the big blast's ball and its tendrils: its light's colour, a little paler.</summary>
+    private StandardMaterial3D GlowLook(Gun gun)
     {
-        if (!_boltLooks.TryGetValue(gun.Index, out StandardMaterial3D? look))
+        if (!_glowLooks.TryGetValue(gun.Index, out StandardMaterial3D? look))
         {
             Color colour = gun.RoundLight is { } light ? ToColour(light.Colour) : Colors.White;
             look = Glowing(colour.Lerp(Colors.White, 0.35f));
-            _boltLooks[gun.Index] = look;
+            _glowLooks[gun.Index] = look;
         }
 
         return look;
+    }
+
+    /// <summary>A crackling line in two thin pieces, its middle knocked off the straight a little each frame, its width flickering.</summary>
+    private void DrawTendril(ref int used, int gun, Vector3 from, Vector3 to, float radius, float fade)
+    {
+        float length = from.DistanceTo(to);
+        if (length < 1e-3f)
+        {
+            return;
+        }
+
+        Vector3 way = (to - from) / length;
+        Vector3 side = Mathf.Abs(way.Y) < 0.99f ? Vector3.Up : Vector3.Right;
+        Vector3 across = way.Cross(side).Normalized();
+        Vector3 up = across.Cross(way);
+        float turn = _crackle.NextSingle() * Mathf.Tau;
+        Vector3 middle = ((from + to) * 0.5f) + (((across * MathF.Cos(turn)) + (up * MathF.Sin(turn))) * (length * TendrilWander * _crackle.NextSingle()));
+        float width = radius * (0.6f + (0.8f * _crackle.NextSingle()));
+        Span(Segment(ref used, gun), from, middle, width, fade);
+        Span(Segment(ref used, gun), middle, to, width, fade);
+    }
+
+    /// <summary>The next spare piece of tendril, adding one if they're all in use.</summary>
+    private MeshInstance3D Segment(ref int used, int gun)
+    {
+        if (used == _segments.Count)
+        {
+            var piece = new MeshInstance3D { Mesh = _segment, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            AddChild(piece);
+            _segments.Add(piece);
+        }
+
+        MeshInstance3D segment = _segments[used++];
+        segment.MaterialOverride = GlowLook(_sim.Arsenal.Guns[gun]);
+        segment.Visible = true;
+        return segment;
+    }
+
+    /// <summary>Stretches a piece of tendril, a unit-high cylinder, from one point to another in Godot's space, so wide in map units.</summary>
+    private static void Span(MeshInstance3D segment, Vector3 a, Vector3 b, float radius, float fade)
+    {
+        Vector3 y = b - a;
+        float length = y.Length();
+        if (length < 1e-4f)
+        {
+            segment.Visible = false;
+            return;
+        }
+
+        y /= length;
+        Vector3 side = Mathf.Abs(y.Y) < 0.99f ? Vector3.Up : Vector3.Right;
+        Vector3 x = y.Cross(side).Normalized();
+        Vector3 z = x.Cross(y);
+        float r = radius / MapView.MapUnitsPerGodotUnit;
+        segment.Transform = new Transform3D(new Basis(x * r, y * length, z * r), (a + b) * 0.5f);
+        segment.Transparency = fade;
     }
 
     /// <summary>A quick small glow where a round that doesn't blast stopped, in its light's colour, with a brief light of its own.</summary>
@@ -316,7 +462,7 @@ public partial class RoundEffects : Node3D
         var ball = new MeshInstance3D
         {
             Mesh = _ball,
-            MaterialOverride = gun.Behaviour == GunBehaviour.Bolt ? BoltLook(gun) : Glowing(colour),
+            MaterialOverride = gun.Behaviour == GunBehaviour.Bolt ? GlowLook(gun) : Glowing(colour),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Position = MapView.ToGodot(at),
         };
@@ -460,12 +606,17 @@ public partial class RoundEffects : Node3D
         /// <summary>How wide its body is drawn along its way, or 0 for a body that doesn't turn to face its way, as a grenade's ball.</summary>
         public float Radius { get; init; }
 
+        /// <summary>For a ball that swells and shrinks as it flies, the big blast's, its size in Godot units; otherwise 0.</summary>
+        public float Throb { get; init; }
+
         public float Age { get; set; }
 
         public int Seen { get; set; }
     }
 
     private readonly record struct Fading(MeshInstance3D Node, OmniLight3D? Light, float Size, float Age, float Seconds, float LightSeconds, float Energy);
+
+    private readonly record struct FlashTendril(Tendril Tendril, float Age);
 
     private sealed class Scorch(Decal decal)
     {

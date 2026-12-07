@@ -1191,3 +1191,71 @@ Checked: 550 tests pass, neither build has warnings, and the `rene09` smoke test
 so the other three maps weren't run again).
 
 Not checked: nobody has seen the new colour yet.
+
+## 2026-12-07: milestone 5b, step 3: the big blast
+
+Matthew described how the big blast should play before step 3 began: its ball flies about as fast as you run
+plus a little, so up close you can't outrun it, though from far off you might get space or something solid
+between you; while it flies, it reaches out with little green lines to anyone in the same room and sucks their
+health, about four seconds in a room with one being death; and after two seconds in its room, the flash as it
+bursts is a sure death. A direct hit can be lived through only somewhere around 199 health with full armour and
+power armour at once, and even then you don't walk away feeling healthy. One short round of questions settled
+the rest (my recommendation each time): the ball flies at 400 (you run at 300); the drain reaches 500 and takes
+25 health a second however near; the drain and the flash spare the shooter. The flash question went unanswered
+when he wrote about armour, so I took my recommendation, which fits "two seconds in its room is death": 100 at
+the burst, falling to nothing at 1,000.
+
+How it works:
+- **The wind-up** (`Simulation.Guns.cs`): a gun with a `windUp` (0.8 seconds, 48 ticks) pays its ammo and
+  plays its sound as the trigger goes, but its shot goes by itself once wound up, along wherever its shooter
+  aims by then, kicking them back and lighting the muzzle only then. It can't be called off: letting go, turning
+  and asking for another gun change nothing, and neither another shot nor a gun change can start until it has
+  gone. A shooter who dies winding up loses the shot (the wind-up remembers which life it belongs to). The
+  wind-ups are kept by the simulation, not in `PlayerState`, which 5c is changing.
+- **The ball** flies as rockets and bolts do, straight at its `speed`, stopping at walls, doors, lifts, trains and
+  bodies (the dead too), gone into the sky. Every tick it reaches out to everyone living but its shooter whom it
+  can see within its `drainReach`, with the same clear-line test as blasts (a body's middle, or else a corner),
+  and five times a second bites a fifth of its `drain` a second out of each (5 at a time, each its own damage
+  number, no shove). The simulation hands the game each reach as a `Tendril` to draw.
+- **The burst**: whoever the ball struck takes its `damage` (200) and nothing else; everyone else in reach takes
+  its blast, the shooter at half as with every blast; then its flash hurts everyone living it can see from the
+  burst but its shooter and whoever it struck, `flashDamage` at the burst falling in a straight line to nothing
+  at `flashReach`, without a shove. Two new damage causes, `Drain` and `Flash`; the flash plays the hit sound for
+  its shooter as hits and blasts do, but the drain's bites don't (five clicks a second felt like too many; my
+  call).
+- **New numbers on `Gun`**, panel rows for guns that have them: `windUp`, `drain`, `drainReach`, `flashDamage`,
+  `flashReach`. Any of them below nothing is refused.
+- **What it looks like** (`RoundEffects.cs`, green because Matthew said green; the shapes are mine): a soft green
+  glow ten units across round a paler core, swelling and shrinking a little as it flies, with its light. A thin
+  green line crackles from the ball to everyone it's draining, its middle knocked off the straight and its width
+  flickering each frame. As it bursts, a thicker line to everyone its flash struck fades over a third of a
+  second, and its blast is the rocket's, pale green, with a bigger flash.
+
+Starting numbers (the drain, flash and speed are Matthew's; the rest are mine, for him to tune): wind-up 0.8
+seconds; speed 400; a direct hit 200 with a push of 400; drain 25 a second within 500; flash 100 at the burst to
+nothing at 1,000; blast 150 at the centre reaching 300 with a push of 500; one shot every two seconds, 50 cells a
+shot (you spawn with 200, so four shots), kick 200. Sounds `weapons/bfg__f1y` as it winds up, `weapons/bfg__l1a`
+looping from the ball, `weapons/bfg__x1b` where it bursts.
+
+Checked:
+- 11 new tests, in `RoundTests.BigBlast.cs`: the wind-up paid and heard at once, nothing going and no kick until
+  48 ticks later, then the ball going along the aim turned to meanwhile; no calling it off by changing gun, and
+  no second wind-up even at a fast rate; dying winding up loses the shot, even after coming back; the ball flying
+  straight at its speed, between 1.1 and 1.5 times your run speed; the drain biting 5 five times a second from
+  the one in reach and not the one out of reach or the shooter, with a tendril every tick; no drain through walls
+  or on the dead; four seconds in reach killing from full health, alive on 5 the tick before; the flash hurting
+  by distance, sparing the shooter, the one out of reach and the one behind a wall, with no shove; a direct hit
+  taking the hit alone while the one beside takes the blast then the flash; your own burst hurting you by its
+  blast alone at half; and the panel rows. The same-commands test now runs the big blast too (tendrils
+  included), two more bad files are refused, `EveryReadyGunFires` waits out the wind-up, and the test that kept
+  the big blast unready now checks all ten guns are ready. With the drain or flash made to take the shooter or
+  the struck, or the trigger let through during a wind-up, their tests fail.
+- 564 tests pass, and neither build has warnings.
+- Headless smoke tests end exactly where master does on all four maps (`ringbase` speed 209 at <140.03125,
+  693.5033, -65.69096>, `redpen` 103 at <1564.2627, -2463.7998, -375.96875>, `q2pduel1` 209 at <-249.76724,
+  -487.52664, 480.86456>, `rene09` 103 at <533.61646, 827.96875, -240.30211>). On each, the big blast winds up 48
+  ticks, then its ball flies to a wall (223 to 1,380 units away) and bursts with one blast and one scorch.
+
+Not checked: nobody has seen the ball, its tendrils or its flash, or heard its sounds, not even in a picture. The
+tendrils' drawing hasn't run at all, even headless, because the smoke test has nobody for the ball to drain.
+Nobody has felt the wind-up or tried to outrun a ball by hand.

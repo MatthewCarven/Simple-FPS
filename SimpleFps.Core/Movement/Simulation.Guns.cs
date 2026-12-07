@@ -27,6 +27,7 @@ public sealed partial class Simulation
     public const Contents ShotSolid = Contents.Solid | Contents.Window;
 
     private readonly List<ShotLine> _shots = [];
+    private readonly List<WindUp> _windUps = [];
     private HitTally[] _tally = [];
 
     /// <summary>Every gun and kind of ammo, with the numbers each shot reads as it's fired.</summary>
@@ -34,6 +35,20 @@ public sealed partial class Simulation
 
     /// <summary>Every line an instant hit traced since the last tick began, for tracers and hit marks.</summary>
     public IReadOnlyList<ShotLine> Shots => _shots;
+
+    /// <summary>Ticks until a player's shot winding up goes, or 0 if they have none winding up.</summary>
+    public int WindUpTicksLeft(int player)
+    {
+        foreach (WindUp windUp in _windUps)
+        {
+            if (windUp.Player == player && windUp.Spawns == _players[player].Spawns && !_players[player].Dead)
+            {
+                return windUp.TicksLeft;
+            }
+        }
+
+        return 0;
+    }
 
     /// <summary>Whether a gun can fire for this player now, ammo-wise: it never runs out, ammo is endless, or there's enough for a shot.</summary>
     public bool HasAmmo(in PlayerState s, Gun gun) =>
@@ -85,9 +100,10 @@ public sealed partial class Simulation
         }
 
         AskForGun(i, ref s, cmd);
+        bool windingUp = GoWhenWoundUp(i, ref s, cmd);
 
-        // A change waits for the last shot to recover, then the new gun takes a moment to come up.
-        if (s.NextGun >= 0 && s.GunReady < 1f)
+        // A change waits for the last shot to recover, and for one winding up to go, then the new gun takes a moment to come up.
+        if (s.NextGun >= 0 && s.GunReady < 1f && !windingUp)
         {
             if (s.Spinning && s.Gun >= 0 && Arsenal.Guns[s.Gun].SpinDownSound is { } spinDown)
             {
@@ -108,7 +124,7 @@ public sealed partial class Simulation
         }
 
         Gun? held = s.Gun >= 0 ? Arsenal.Guns[s.Gun] : null;
-        bool trigger = cmd.Attack && !s.HoldFire && !raising && held is not null;
+        bool trigger = cmd.Attack && !s.HoldFire && !raising && !windingUp && held is not null;
         if (held is { Whirs: true })
         {
             // A spinning gun spins up while the trigger is held with ammo to fire, and down otherwise.
@@ -214,11 +230,27 @@ public sealed partial class Simulation
     }
 
     /// <summary>
-    /// One shot, ammo already paid. Each kind of gun fires its own way, then every gun kicks its
-    /// shooter straight back along their aim (Matthew, 2026-12-07), so shooting down mid-air lifts
-    /// you. 5b's flying rounds go in this switch.
+    /// One shot, ammo already paid. A gun that winds up only starts winding up here, making its
+    /// sound, and the shot goes by itself once it's wound up (<see cref="GoWhenWoundUp"/>). Every
+    /// other gun's shot goes at once.
     /// </summary>
     private void Fire(int shooter, ref PlayerState s, Gun gun, in MoveCommand cmd)
+    {
+        if (gun.WindsUp)
+        {
+            _windUps.Add(new WindUp(shooter, s.Spawns, gun.Index, Math.Max(1, (int)MathF.Round(gun.WindUp * GameInfo.TickRate))));
+            ShotSound(shooter, s, gun);
+            return;
+        }
+
+        Loose(shooter, ref s, gun, cmd, sound: true);
+    }
+
+    /// <summary>
+    /// A shot going. Each kind of gun fires its own way, then every gun kicks its shooter straight
+    /// back along their aim (Matthew, 2026-12-07), so shooting down mid-air lifts you.
+    /// </summary>
+    private void Loose(int shooter, ref PlayerState s, Gun gun, in MoveCommand cmd, bool sound)
     {
         switch (gun.Behaviour)
         {
@@ -226,7 +258,7 @@ public sealed partial class Simulation
                 FireInstant(shooter, s, gun, cmd);
                 break;
 
-            case GunBehaviour.Bolt or GunBehaviour.Rocket or GunBehaviour.Grenade:
+            case GunBehaviour.Bolt or GunBehaviour.Rocket or GunBehaviour.Grenade or GunBehaviour.Ball:
                 Launch(shooter, s, gun, cmd);
                 break;
 
@@ -234,13 +266,52 @@ public sealed partial class Simulation
                 throw new InvalidOperationException($"{gun.Id} is marked ready, but nothing fires a {gun.Behaviour} yet.");
         }
 
-        if (gun.Sounds.Count > 0)
+        if (sound)
         {
-            GunSound(shooter, s, gun.Sounds.Count == 1 ? gun.Sounds[0] : gun.Sounds[(int)(Next() % (uint)gun.Sounds.Count)]);
+            ShotSound(shooter, s, gun);
         }
 
         PlayerMove.AddKick(ref s, -cmd.Look, gun.Kick, Settings.RecoilTopSpeed);
         _events.Add(new GameEvent(GameEventKind.Fired, shooter, Point: s.Position + (Vector3.UnitZ * s.EyeHeight), Gun: gun.Index));
+    }
+
+    private void ShotSound(int shooter, in PlayerState s, Gun gun)
+    {
+        if (gun.Sounds.Count > 0)
+        {
+            GunSound(shooter, s, gun.Sounds.Count == 1 ? gun.Sounds[0] : gun.Sounds[(int)(Next() % (uint)gun.Sounds.Count)]);
+        }
+    }
+
+    /// <summary>
+    /// A player's shot winding up counts down, and goes once it's wound up, along wherever they aim
+    /// then, whatever the trigger has done meanwhile: it can't be called off (Matthew, 2026-12-07).
+    /// One whose shooter has died since is lost. Returns whether they're still winding up.
+    /// </summary>
+    private bool GoWhenWoundUp(int i, ref PlayerState s, in MoveCommand cmd)
+    {
+        for (int w = _windUps.Count - 1; w >= 0; w--)
+        {
+            WindUp windUp = _windUps[w];
+            if (windUp.Player != i)
+            {
+                continue;
+            }
+
+            if (windUp.Spawns == s.Spawns && --windUp.TicksLeft > 0)
+            {
+                _windUps[w] = windUp;
+                return true;
+            }
+
+            _windUps.RemoveAt(w);
+            if (windUp.Spawns == s.Spawns)
+            {
+                Loose(i, ref s, Arsenal.Guns[windUp.Gun], cmd, sound: false);
+            }
+        }
+
+        return false;
     }
 
     /// <summary>A gun with too little ammo for a shot: the click, and an event so the HUD can say so.</summary>
@@ -360,6 +431,15 @@ public sealed partial class Simulation
 
     /// <summary>A die from 0 up to 1, from the simulation's own dice.</summary>
     private float NextFraction() => (Next() >> 8) * (1f / (1 << 24));
+
+    /// <summary>A shot winding up: whose, in which of their lives (so dying loses it), and which gun's.</summary>
+    private struct WindUp(int player, int spawns, int gun, int ticksLeft)
+    {
+        public int Player = player;
+        public int Spawns = spawns;
+        public int Gun = gun;
+        public int TicksLeft = ticksLeft;
+    }
 
     /// <summary>What one shot did to one player, added up over its pellets.</summary>
     private struct HitTally

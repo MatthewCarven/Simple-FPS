@@ -206,9 +206,9 @@ from another game's code, and its numbers are tuned by hand on the panel.
 
 5b, flying rounds and blasts (after 5a, beside 5c). Planned 2026-12-07 (WORKLOG): three steps, 1 flying rounds,
 the rocket launcher and blasts, 2 sidearm, pulse gun and grenade launcher, 3 big blast and Matthew's tuning.
-- [ ] Sidearm, pulse gun, grenade launcher, rocket launcher and big blast. Rocket launcher done (step 1); the
-      sidearm, pulse gun and grenade launcher too (step 2). The sidearm is the gun in your hand at spawn. The big
-      blast is step 3.
+- [x] Sidearm, pulse gun, grenade launcher, rocket launcher and big blast. Rocket launcher done (step 1); the
+      sidearm, pulse gun and grenade launcher (step 2); the big blast (step 3). The sidearm is the gun in your hand
+      at spawn. All ten guns are now built.
 - [x] Rounds fly inside the simulation and hit the world, moving things and players. Grenades bounce. Done:
       rockets and bolts (steps 1 and 2) stop at walls, doors, lifts, trains and bodies, pass through their shooter
       and vanish into the sky. Grenades (step 2) bounce, roll to rest, ride lifts, go off when crushed, on their
@@ -217,13 +217,19 @@ the rocket launcher and blasts, 2 sidearm, pulse gun and grenade launcher, 3 big
       you at half strength and shove you fully (Matthew, 2026-12-07, both panel settings). Blast jumping is a
       wanted trick. Done (step 1): walls and closed doors shelter you, and a jump with a rocket at your feet rises
       about 297 units for 35 health.
-- [ ] Moving lights on energy rounds, rockets and explosions: small, no shadows. Done for every gun but the big
-      blast (steps 1 and 2), from each gun's `roundLight` and `blastLight` in `arsenal.json`.
-- [ ] Their sounds, from `content/sound` as placeholders. Done for every gun but the big blast (steps 1 and 2).
+- [x] Moving lights on energy rounds, rockets and explosions: small, no shadows. Done for every gun (steps 1 to
+      3), from each gun's `roundLight` and `blastLight` in `arsenal.json`.
+- [x] Their sounds, from `content/sound` as placeholders. Done for every gun (steps 1 to 3).
 - [x] Matthew: try step 1 by hand. He tried it on `rene09` on 2026-12-07 and said it was good.
 - [x] Matthew: try step 2 by hand. He tried it on `rene09` on 2026-12-07; the one change he wanted was the
       pulse gun's bolts yellow, tinted green, instead of violet. Done the same day.
+- [ ] Matthew: try step 3 by hand: the big blast (the 0 key): the wind-up, its ball chasing you or a stand-in,
+      the green tendrils draining whoever it can see, the burst's flash, and its panel rows (wind-up, drain, drain
+      reach, flash damage, flash reach). Nobody has seen or heard any of it yet.
 - [ ] Matthew: tune by hand, and try a blast jump. His numbers then become the defaults in `arsenal.json`.
+- [ ] Note for armour (5c, or whoever builds it): a direct hit from the big blast (200) should be lived through
+      only at 199 health with full armour and power armour together, and even then you walk away badly hurt
+      (Matthew, 2026-12-07). Power armour isn't planned anywhere yet; power-ups wait.
 
 5c, pickups (after 5a, beside 5b):
 - [ ] The maps' weapon, ammo, health and armour spots, drawn as our own glowing, colour-coded shapes

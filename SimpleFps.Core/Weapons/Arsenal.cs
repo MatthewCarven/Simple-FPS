@@ -22,7 +22,10 @@ public enum GunBehaviour
     /// <summary>A rocket that flies straight and blasts (5b).</summary>
     Rocket,
 
-    /// <summary>A slow, huge glowing ball with a wide blast (5b).</summary>
+    /// <summary>
+    /// A slow, huge glowing ball that drains everyone it can see as it flies, then bursts with a wide
+    /// blast and a flash (5b).
+    /// </summary>
     Ball,
 }
 
@@ -193,6 +196,44 @@ public sealed class Gun
 
     /// <summary>For a grenade: the share of its speed into a wall or floor it keeps coming back off it, 0 to 1.</summary>
     public float Bounce { get; set; }
+
+    /// <summary>
+    /// Seconds from the trigger until the shot goes, for a gun that winds up, or 0 for one that fires
+    /// at once. A shot winding up can't be called off (Matthew, 2026-12-07): it goes along wherever
+    /// its shooter aims as it's wound up, unless they die first. Its <see cref="Sounds"/> play as it
+    /// starts winding up, and its kick comes as it goes.
+    /// </summary>
+    public float WindUp { get; set; }
+
+    /// <summary>
+    /// For the big blast's ball: health a second it drains while it flies from everyone living but
+    /// its shooter that it can see within <see cref="DrainReach"/>, however near (Matthew,
+    /// 2026-12-07: 25, so four seconds in a room with one kills). It takes a fifth of it at a time,
+    /// five times a second.
+    /// </summary>
+    public float Drain { get; set; }
+
+    /// <summary>How far the ball's drain reaches, from the ball to the middle of a body: about a room (Matthew, 2026-12-07: 500).</summary>
+    public float DrainReach { get; set; }
+
+    /// <summary>
+    /// For the big blast: health its flash takes, as its ball bursts, from someone it can see right
+    /// at the burst, falling off in a straight line to nothing at <see cref="FlashReach"/>. Everyone
+    /// living is flashed but the shooter and whoever the ball struck, who takes
+    /// <see cref="Damage"/> alone (Matthew, 2026-12-07). It comes on top of the blast and doesn't shove.
+    /// </summary>
+    public float FlashDamage { get; set; }
+
+    /// <summary>How far the big blast's flash reaches, from the burst to the middle of a body.</summary>
+    public float FlashReach { get; set; }
+
+    public bool WindsUp => WindUp > 0f;
+
+    /// <summary>Whether its rounds drain those they can see as they fly.</summary>
+    public bool Drains => Drain > 0f && DrainReach > 0f;
+
+    /// <summary>Whether its rounds flash everyone they can see as they burst.</summary>
+    public bool Flashes => FlashDamage > 0f && FlashReach > 0f;
 
     /// <summary>A sound that loops from each round while it flies.</summary>
     public string? FlySound { get; init; }
@@ -401,6 +442,11 @@ public sealed class Arsenal
                 throw new InvalidDataException($"{gun.Id} fires grenades, so it needs a fuse and a bounce from 0 to 1.");
             }
 
+            if (gun.WindUp < 0f || gun.Drain < 0f || gun.DrainReach < 0f || gun.FlashDamage < 0f || gun.FlashReach < 0f)
+            {
+                throw new InvalidDataException($"{gun.Id} has a wind-up, drain or flash below nothing.");
+            }
+
             foreach (GunLight light in new[] { gun.RoundLight, gun.BlastLight }.OfType<GunLight>())
             {
                 if (light.Colour.Count != 3 || light.Colour.Any(c => c is < 0f or > 1f) || light.Reach is <= 0f or > GunLight.MostReach || light.Seconds < 0f)
@@ -531,6 +577,16 @@ public sealed record GunTunable(
             g => (MinFuse, Roomy(g.Fuse, 3), 0.1f)),
         new("bounce", "Bounce (share of speed kept)", g => g.Bounce, (g, v) => g.Bounce = Math.Clamp(v, 0, 1), g => g.Falls,
             g => (0, 1, 0.05f)),
+        new("windUp", "Seconds winding up", g => g.WindUp, (g, v) => g.WindUp = MathF.Max(v, 0), g => g.WindsUp,
+            g => (0, Roomy(g.WindUp, 2), 0.05f)),
+        new("drain", "Drain (health a second)", g => g.Drain, (g, v) => g.Drain = MathF.Max(v, 0), g => g.Drains,
+            g => (0, Roomy(g.Drain, 50), 5)),
+        new("drainReach", "Drain reach", g => g.DrainReach, (g, v) => g.DrainReach = MathF.Max(v, 0), g => g.Drains,
+            g => (0, Roomy(g.DrainReach, 500), 10)),
+        new("flashDamage", "Flash damage at the burst", g => g.FlashDamage, (g, v) => g.FlashDamage = MathF.Max(v, 0), g => g.Flashes,
+            g => (0, Roomy(g.FlashDamage, 50), 5)),
+        new("flashReach", "Flash reach", g => g.FlashReach, (g, v) => g.FlashReach = MathF.Max(v, 0), g => g.Flashes,
+            g => (0, Roomy(g.FlashReach, 500), 10)),
     ];
 
     /// <summary>A round can't be slowed to a stop from the panel.</summary>

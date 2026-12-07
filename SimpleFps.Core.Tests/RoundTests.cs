@@ -421,6 +421,7 @@ public partial class RoundTests
     [InlineData("rocketlauncher")]
     [InlineData("pulsegun")]
     [InlineData("grenadelauncher")]
+    [InlineData("bigblast")]
     public void TheSameRoundsComeOutOfTheSameCommands(string id)
     {
         List<string> Play()
@@ -433,6 +434,7 @@ public partial class RoundTests
                 sim.Tick([new MoveCommand(i * 3f, (i % 40) - 10, 1, 0, Jump: i % 30 == 0, Attack: true)]);
                 seen.AddRange(sim.Rounds.Select(r => $"{r.Id} {r.Position} {r.Velocity}"));
                 seen.AddRange(sim.Impacts.Select(x => x.ToString()));
+                seen.AddRange(sim.Tendrils.Select(x => x.ToString()));
                 seen.AddRange(sim.Players.Select(p => $"{p.Position} {p.Health}"));
             }
 
@@ -469,6 +471,8 @@ public partial class RoundTests
     [InlineData("""{ "ammo": [], "guns": [ { "id": "a", "name": "A", "slot": 1, "blastLight": { "colour": [1, 1, 1], "reach": 900 } } ] }""")]
     [InlineData("""{ "ammo": [], "guns": [ { "id": "a", "name": "A", "slot": 1, "behaviour": "grenade", "ready": true, "speed": 600, "bounce": 0.5 } ] }""")]
     [InlineData("""{ "ammo": [], "guns": [ { "id": "a", "name": "A", "slot": 1, "behaviour": "grenade", "ready": true, "speed": 600, "fuse": 2, "bounce": 1.5 } ] }""")]
-    public void AFlyingGunWithNoSpeedABadLightOrABadFuseIsRefused(string json) =>
+    [InlineData("""{ "ammo": [], "guns": [ { "id": "a", "name": "A", "slot": 1, "behaviour": "ball", "ready": true, "speed": 400, "drain": -5 } ] }""")]
+    [InlineData("""{ "ammo": [], "guns": [ { "id": "a", "name": "A", "slot": 1, "behaviour": "ball", "ready": true, "speed": 400, "windUp": -1 } ] }""")]
+    public void AFlyingGunWithNoSpeedABadLightABadFuseOrANegativeDrainIsRefused(string json) =>
         Assert.Throws<InvalidDataException>(() => Arsenal.Parse(json));
 }

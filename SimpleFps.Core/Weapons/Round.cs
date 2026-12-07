@@ -53,7 +53,18 @@ public readonly record struct Impact(
     int Model,
     bool Blast);
 
-/// <summary>How blasts weaken with distance.</summary>
+/// <summary>
+/// A reach of the big blast's this tick, for the game to draw as a crackling line: from its ball,
+/// as it flies, to someone it's draining, or from where it burst to someone its flash struck.
+/// </summary>
+/// <param name="Round">The round's <see cref="Round.Id"/>.</param>
+/// <param name="Target">The player it reaches.</param>
+/// <param name="From">The ball, or where it burst.</param>
+/// <param name="To">The part of the body it sees: its middle, or a corner showing past something in the way.</param>
+/// <param name="Flash">It's the flash as the ball bursts, not the drain as it flies.</param>
+public readonly record struct Tendril(int Round, int Gun, int Target, Vector3 From, Vector3 To, bool Flash);
+
+/// <summary>How blasts weaken with distance, and the big blast's flash too.</summary>
 public static class BlastFalloff
 {
     /// <summary>

@@ -110,16 +110,12 @@ public class GunTests
     }
 
     [Fact]
-    public void FivebsGunsStillToBuildAreDeclaredButNotReady()
+    public void AllTenGunsAreBuiltAndReady()
     {
         Arsenal arsenal = Arsenal.Load();
 
-        foreach (string id in new[] { "bigblast" })
-        {
-            Assert.False(arsenal.Find(id)!.Ready, id);
-        }
-
-        Assert.True(arsenal.Find("shotgun")!.Ready);
+        Assert.Equal(10, arsenal.Guns.Count);
+        Assert.All(arsenal.Guns, g => Assert.True(g.Ready, g.Id));
         Assert.Equal(2, arsenal.Find("doubleshotgun")!.AmmoPerShot);
     }
 
@@ -134,7 +130,10 @@ public class GunTests
         {
             Run(sim, 120, new MoveCommand(0, 0, 0, 0, Pick: gun.Slot));
             Assert.Equal(gun.Index, sim.Players[0].Gun);
-            Assert.Equal(1, CountShots(sim, 1, Fire()));
+
+            // A gun that winds up fires as it's wound up.
+            int windUp = (int)MathF.Round(gun.WindUp * GameInfo.TickRate);
+            Assert.Equal(1, CountShots(sim, 1 + windUp, Fire()));
         }
     }
 

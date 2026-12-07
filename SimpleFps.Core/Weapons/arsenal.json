@@ -29,6 +29,13 @@
 // living but their shooter, whom they pass through. "lob" is speed added straight up as one leaves, so
 // a level shot arcs; "bounce" is the share of its speed into a wall or floor it keeps coming back off
 // it; "wallSounds" play as it bounces.
+//
+// A gun with "windUp" takes that many seconds from the trigger to the shot, which can't be called off;
+// its "sounds" play as it starts winding up, and it kicks as the shot goes. The big blast's ball
+// drains "drain" health a second, a fifth at a time, from everyone living but its shooter that it can
+// see within "drainReach" as it flies. As it bursts, its flash takes "flashDamage" from everyone
+// living it can see, falling off in a straight line to nothing at "flashReach", sparing its shooter
+// and whoever it struck, on top of its blast.
 {
   "ammo": [
     { "id": "shells",   "name": "shells",   "spot": "ammo_shells",   "max": 100, "start": 100, "pickup": 10 },
@@ -109,8 +116,14 @@
     },
     {
       "id": "bigblast", "name": "Big blast", "slot": 10, "spot": "weapon_bfg", "ammo": "cells", "ammoPerShot": 50, "pickupAmmo": 50,
-      "behaviour": "ball", "ready": false,
-      "damage": 200, "shotsPerSecond": 0.5, "kick": 200, "push": 0
+      "behaviour": "ball", "ready": true,
+      "sounds": ["weapons/bfg__f1y.wav"], "flySound": "weapons/bfg__l1a.wav", "blastSounds": ["weapons/bfg__x1b.wav"],
+      "roundLight": { "colour": [0.3, 1.0, 0.4], "reach": 300 },
+      "blastLight": { "colour": [0.45, 1.0, 0.5], "reach": 600, "seconds": 0.8 },
+      "windUp": 0.8, "speed": 400, "damage": 200, "push": 400,
+      "drain": 25, "drainReach": 500, "flashDamage": 100, "flashReach": 1000,
+      "blastDamage": 150, "blastRadius": 300, "blastPush": 500,
+      "shotsPerSecond": 0.5, "kick": 200
     }
   ]
 }

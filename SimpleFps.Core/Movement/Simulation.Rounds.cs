@@ -9,11 +9,12 @@ namespace SimpleFps.Core.Movement;
 
 /// <summary>
 /// Flying rounds and blasts (5b). A gun that fires rounds launches one from the shooter's eye along
-/// their aim; every tick, after the players move, each round flies on. Bolts and rockets fly
-/// straight and stop at the first wall, door, lift or body in their way. Grenades fall, bounce off
-/// the world and go off when their fuse runs out, or at once against anyone living but their
-/// shooter. A round that blasts hurts and shoves everyone in reach, less with distance, the shooter
-/// included, as long as nothing solid stands between.
+/// their aim; every tick, after the players move, each round flies on. Bolts, rockets and the big
+/// blast's ball fly straight and stop at the first wall, door, lift or body in their way. Grenades
+/// fall, bounce off the world and go off when their fuse runs out, or at once against anyone living
+/// but their shooter. A round that blasts hurts and shoves everyone in reach, less with distance,
+/// the shooter included, as long as nothing solid stands between. The big blast's ball also drains
+/// everyone it can see nearby as it flies, and flashes everyone it can see as it bursts.
 /// </summary>
 public sealed partial class Simulation
 {
@@ -55,8 +56,14 @@ public sealed partial class Simulation
     /// <summary>The most times a grenade can strike something in one tick.</summary>
     private const int MostBumps = 4;
 
+    /// <summary>The big blast's ball takes its drain in this many bites a second.</summary>
+    public const int DrainBitesPerSecond = 5;
+
+    private const int DrainBiteTicks = GameInfo.TickRate / DrainBitesPerSecond;
+
     private readonly List<Round> _rounds = [];
     private readonly List<Impact> _impacts = [];
+    private readonly List<Tendril> _tendrils = [];
     private readonly Dictionary<string, Stack<int>> _spareLoops = new(StringComparer.Ordinal);
     private int _lastRound;
 
@@ -65,6 +72,9 @@ public sealed partial class Simulation
 
     /// <summary>Where rounds stopped since the last tick began, and whether each went off.</summary>
     public IReadOnlyList<Impact> Impacts => _impacts;
+
+    /// <summary>The big blast's reaches this tick: from each ball to everyone it's draining, and from each burst to everyone its flash struck.</summary>
+    public IReadOnlyList<Tendril> Tendrils => _tendrils;
 
     /// <summary>
     /// A round from the shooter's eye along their aim, at its gun's own speed, a grenade's with its
@@ -85,9 +95,13 @@ public sealed partial class Simulation
         });
     }
 
-    /// <summary>Every round flies a tick on, in the order fired. Those that stop or run out of time are taken away.</summary>
+    /// <summary>
+    /// Every round flies a tick on, in the order fired, and one that drains drains from where it got
+    /// to. Those that stop or run out of time are taken away.
+    /// </summary>
     private void MoveRounds()
     {
+        _tendrils.Clear();
         int kept = 0;
         for (int i = 0; i < _rounds.Count; i++)
         {
@@ -95,6 +109,11 @@ public sealed partial class Simulation
             Gun gun = Arsenal.Guns[round.Gun];
             if (gun.Falls ? Tumble(ref round, gun) : Fly(ref round, gun))
             {
+                if (gun.Drains)
+                {
+                    DrainAround(round, gun);
+                }
+
                 _rounds[kept++] = round;
             }
             else if (round.Loop >= 0)
@@ -291,9 +310,40 @@ public sealed partial class Simulation
     }
 
     /// <summary>
+    /// The big blast's ball, flying, reaches out to everyone living but its shooter that it can see
+    /// within its drain's reach, and five times a second bites a fifth of its drain a second out of
+    /// each, however near (Matthew, 2026-12-07). Each reach is a tendril for the game to draw.
+    /// </summary>
+    private void DrainAround(in Round round, Gun gun)
+    {
+        bool bite = round.Ticks % DrainBiteTicks == 0;
+        for (int j = 0; j < _players.Count; j++)
+        {
+            PlayerState body = _players[j];
+            if (j == round.Shooter || body.Dead)
+            {
+                continue;
+            }
+
+            Vector3 min = body.Position + body.Mins;
+            Vector3 max = body.Position + body.Maxs;
+            if (Vector3.Distance(round.Position, (min + max) * 0.5f) > gun.DrainReach || !Sees(round.Position, min, max, out Vector3 seen))
+            {
+                continue;
+            }
+
+            _tendrils.Add(new Tendril(round.Id, gun.Index, j, round.Position, seen, Flash: false));
+            if (bite)
+            {
+                Hurt(j, new Damage(gun.Drain / DrainBitesPerSecond, Vector3.Zero, 0f, DamageCause.Drain, round.Shooter, seen, gun.Index));
+            }
+        }
+    }
+
+    /// <summary>
     /// A round stops: whoever it struck takes its hit, and a round that blasts goes off, sparing the
     /// one it struck, who has had the worst of it already. One that doesn't blast and strikes the
-    /// world makes its wall sound there.
+    /// world makes its wall sound there. One that flashes flashes, after its blast.
     /// </summary>
     private void Stop(in Round round, Gun gun, Vector3 at, Vector3 normal, int target, bool hitWall, SurfaceFlags surface, int model)
     {
@@ -314,6 +364,11 @@ public sealed partial class Simulation
         else if (hitWall && gun.WallSounds.Count > 0)
         {
             Sounds.Play(new SoundEvent(PickSound(gun.WallSounds), at, Volume: WallSoundVolume, Emitter: Vitals.Emitter(round.Shooter, SoundChannel.Impact)));
+        }
+
+        if (gun.Flashes)
+        {
+            Flash(round, gun, at, normal, target);
         }
 
         _impacts.Add(new Impact(round.Id, round.Shooter, gun.Index, at, normal, target, hitWall, surface, model, gun.Blasts));
@@ -340,7 +395,7 @@ public sealed partial class Simulation
             Vector3 max = body.Position + body.Maxs;
             Vector3 middle = (min + max) * 0.5f;
             float share = BlastFalloff.Share(gun.BlastRadius, Vector3.Distance(at, middle));
-            if (share <= 0f || !BlastReaches(from, min, max))
+            if (share <= 0f || !Sees(from, min, max, out _))
             {
                 continue;
             }
@@ -351,10 +406,45 @@ public sealed partial class Simulation
         }
     }
 
-    /// <summary>Whether a blast has a clear line to some part of a body: its middle, or one of its corners.</summary>
-    private bool BlastReaches(Vector3 from, Vector3 min, Vector3 max)
+    /// <summary>
+    /// The big blast's flash as its ball bursts: everyone living it can see from the burst is hurt,
+    /// less with distance, falling in a straight line to nothing at its reach, without a shove. Its
+    /// shooter is spared, and so is whoever the ball struck, who has taken its hit (Matthew,
+    /// 2026-12-07). Anyone who has spent a couple of seconds being drained in the ball's room hasn't
+    /// the health left to live through it.
+    /// </summary>
+    private void Flash(in Round round, Gun gun, Vector3 at, Vector3 normal, int struck)
     {
-        if (Clear(from, (min + max) * 0.5f))
+        Vector3 from = at + (normal * BlastLift);
+        for (int j = 0; j < _players.Count; j++)
+        {
+            PlayerState body = _players[j];
+            if (j == round.Shooter || j == struck || body.Dead)
+            {
+                continue;
+            }
+
+            Vector3 min = body.Position + body.Mins;
+            Vector3 max = body.Position + body.Maxs;
+            float share = BlastFalloff.Share(gun.FlashReach, Vector3.Distance(at, (min + max) * 0.5f));
+            if (share <= 0f || !Sees(from, min, max, out Vector3 seen))
+            {
+                continue;
+            }
+
+            _tendrils.Add(new Tendril(round.Id, gun.Index, j, from, seen, Flash: true));
+            Hurt(j, new Damage(gun.FlashDamage * share, Vector3.Zero, 0f, DamageCause.Flash, round.Shooter, seen, gun.Index));
+        }
+    }
+
+    /// <summary>
+    /// Whether there's a clear line from <paramref name="from"/> to some part of a body, for a blast,
+    /// the drain or the flash: its middle, or failing that one of its corners, which is the part seen.
+    /// </summary>
+    private bool Sees(Vector3 from, Vector3 min, Vector3 max, out Vector3 seen)
+    {
+        seen = (min + max) * 0.5f;
+        if (Clear(from, seen))
         {
             return true;
         }
@@ -363,8 +453,8 @@ public sealed partial class Simulation
         Vector3 high = max - new Vector3(BlastCornerInset);
         for (int corner = 0; corner < 8; corner++)
         {
-            var at = new Vector3((corner & 1) == 0 ? low.X : high.X, (corner & 2) == 0 ? low.Y : high.Y, (corner & 4) == 0 ? low.Z : high.Z);
-            if (Clear(from, at))
+            seen = new Vector3((corner & 1) == 0 ? low.X : high.X, (corner & 2) == 0 ? low.Y : high.Y, (corner & 4) == 0 ? low.Z : high.Z);
+            if (Clear(from, seen))
             {
                 return true;
             }
