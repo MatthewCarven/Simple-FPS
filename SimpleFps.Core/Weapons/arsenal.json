@@ -98,7 +98,7 @@
       "behaviour": "bolt", "ready": true,
       "sounds": ["weapons/hyprbf1a.wav"], "wallSounds": ["weapons/lashit.wav"],
       "spinUpSound": "weapons/hyprbu1a.wav", "spinDownSound": "weapons/hyprbd1a.wav",
-      "roundLight": { "colour": [0.75, 0.45, 1.0], "reach": 120 },
+      "roundLight": { "colour": [0.85, 1.0, 0.2], "reach": 120 },
       "speed": 1300, "damage": 15, "shotsPerSecond": 10, "kick": 15, "push": 20
     },
     {

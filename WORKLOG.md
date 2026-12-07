@@ -1178,3 +1178,16 @@ Checked:
 
 Not checked: nobody has seen a bolt, its spark, a grenade or its smoke, or heard the new sounds, not even in a
 picture; nobody has felt the pulse gun's rate or the grenades' bounce by hand.
+
+## 2026-12-07: milestone 5b, Matthew tried step 2
+
+Matthew tried step 2 on `rene09` (a window from this worktree). The only thing he wanted changed was the pulse
+gun's bolts: yellow with a green tint, as such guns usually are, instead of violet. Its `roundLight` colour in
+`arsenal.json` went from [0.75, 0.45, 1.0] to [0.85, 1.0, 0.2]; the bolt is drawn in that colour lightened a
+little towards white, so the bolt, its light and its spark all change together. The sidearm stays pale cyan.
+
+Checked: 550 tests pass, neither build has warnings, and the `rene09` smoke test still ends at speed 103 at
+<533.61646, 827.96875, -240.30211> with the pulse gun's bolt sparking at a wall (a colour can't move anything,
+so the other three maps weren't run again).
+
+Not checked: nobody has seen the new colour yet.

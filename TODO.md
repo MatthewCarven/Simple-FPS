@@ -221,9 +221,8 @@ the rocket launcher and blasts, 2 sidearm, pulse gun and grenade launcher, 3 big
       blast (steps 1 and 2), from each gun's `roundLight` and `blastLight` in `arsenal.json`.
 - [ ] Their sounds, from `content/sound` as placeholders. Done for every gun but the big blast (steps 1 and 2).
 - [x] Matthew: try step 1 by hand. He tried it on `rene09` on 2026-12-07 and said it was good.
-- [ ] Matthew: try step 2 by hand: the sidearm (1, in your hand at spawn), the pulse gun (8) held down, and the
-      grenade launcher (6): lobbing, bouncing, rolling, the fuse, a grenade at a stand-in's feet and one dropped at
-      your own, and the panel's new grenade rows (lob, fuse, bounce). Nobody has seen or heard any of it yet.
+- [x] Matthew: try step 2 by hand. He tried it on `rene09` on 2026-12-07; the one change he wanted was the
+      pulse gun's bolts yellow, tinted green, instead of violet. Done the same day.
 - [ ] Matthew: tune by hand, and try a blast jump. His numbers then become the defaults in `arsenal.json`.
 
 5c, pickups (after 5a, beside 5b):

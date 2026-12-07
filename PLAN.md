@@ -164,7 +164,8 @@ Each is about one session, and each ends in something you can run.
    Power-ups wait. 5a built 2026-12-07 (health, dying, stand-ins, the HUD, the gun data for all ten, the five
    instant-hit guns, their sounds and what shots look like) and tried by hand on `rene09`. 5b planned 2026-12-07 in
    three steps; step 1 (flying rounds, the rocket launcher, blasts and blast jumping) built the same day and
-   tried by Matthew; step 2 (the sidearm, pulse gun and grenade launcher) built after it.
+   tried by Matthew; step 2 (the sidearm, pulse gun and grenade launcher) built after it and tried by
+   Matthew, who only wanted the pulse gun's bolts yellow-green.
 6. **Bots.** Paths generated at bake time, then a real deathmatch. This is the first full game. MD2 models
    are baked here, for the bots' bodies.
 7. **Online.** Split the server off properly, add prediction, play between the laptop and the desktop.
