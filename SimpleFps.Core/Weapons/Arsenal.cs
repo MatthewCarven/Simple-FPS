@@ -56,11 +56,14 @@ public sealed class AmmoKind
     /// <summary>The most anyone can carry.</summary>
     public int Max { get; init; }
 
-    /// <summary>How much you spawn with while you spawn holding every gun (until 5c).</summary>
+    /// <summary>
+    /// How much you spawn with while the panel's "Spawn with every gun" is on, for testing, as
+    /// everyone spawned before pickups (5c). Otherwise you spawn with only what your guns bring.
+    /// </summary>
     public int Start { get; init; }
 
-    /// <summary>How much one of its map spots hands out (5c).</summary>
-    public int Pickup { get; init; }
+    /// <summary>How much one of its map spots hands out, unless the spot's <c>count</c> says otherwise. Tuned on the panel (5c).</summary>
+    public int Pickup { get; set; }
 }
 
 /// <summary>
@@ -88,8 +91,8 @@ public sealed class Gun
 
     public int AmmoPerShot { get; init; } = 1;
 
-    /// <summary>Ammo that comes with picking the gun up from its map spot (5c).</summary>
-    public int PickupAmmo { get; init; }
+    /// <summary>Ammo that comes with picking the gun up from its map spot, or spawning with it. Tuned on the panel (5c).</summary>
+    public int PickupAmmo { get; set; }
 
     public GunBehaviour Behaviour { get; init; }
 

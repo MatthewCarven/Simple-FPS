@@ -41,7 +41,7 @@ public class GunSoundTests
     /// <summary>Player 0 holding the named gun, up and ready, with nothing waiting to be heard.</summary>
     private static (Simulation Sim, Gun Gun) Holding(string id, TestWorld? world = null, Arsenal? arsenal = null)
     {
-        var sim = new Simulation(world ?? new TestWorld().Floor(), new MoveSettings(), arsenal: arsenal);
+        var sim = new Simulation(world ?? new TestWorld().Floor(), new MoveSettings(), arsenal: arsenal, pickups: TestRules.EveryGun());
         Gun gun = sim.Arsenal.Find(id)!;
         sim.AddPlayer(Floor(0));
         Run(sim, Simulation.RaiseTicks + 2, Still with { Pick = gun.Slot });

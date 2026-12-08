@@ -4,11 +4,12 @@ using System.Globalization;
 using Godot;
 using SimpleFps.Core;
 using SimpleFps.Core.Movement;
+using SimpleFps.Core.Pickups;
 using SimpleFps.Core.Weapons;
 
 namespace SimpleFps.Game.Ui;
 
-/// <summary>Live sliders for everything about how movement feels, and every built gun's numbers.</summary>
+/// <summary>Live sliders for everything about how movement feels, pickups, and every built gun's numbers.</summary>
 public partial class TuningPanel : CanvasLayer
 {
     private const int PanelWidth = 430;
@@ -25,7 +26,8 @@ public partial class TuningPanel : CanvasLayer
     public bool IsOpen => _panel.Visible;
 
     /// <param name="options">For the damage numbers switch, which is the player's own, not the server's.</param>
-    public void Build(MoveSettings settings, Arsenal arsenal, PlayerOptions options)
+    /// <param name="pickups">What you spawn with and what pickups give, with <paramref name="arsenal"/>'s ammo amounts.</param>
+    public void Build(MoveSettings settings, Arsenal arsenal, PlayerOptions options, PickupRules pickups)
     {
         _settings = settings;
 
@@ -63,6 +65,26 @@ public partial class TuningPanel : CanvasLayer
         rows.AddChild(MakeCheck("Endless ammo", () => _settings.EndlessAmmo, on => _settings.EndlessAmmo = on, _defaults.EndlessAmmo));
         rows.AddChild(MakeCheck("Show damage numbers", () => options.DamageNumbers, on => options.DamageNumbers = on, new PlayerOptions().DamageNumbers));
         rows.AddChild(MakeCheck("Tick when your shot hits", () => options.HitSound, on => options.HitSound = on, new PlayerOptions().HitSound));
+
+        // Pickups (5c): coming back, health and armour, and how much each gives.
+        rows.AddChild(Header("Pickups"));
+        rows.AddChild(MakeCheck("Spawn with every gun (testing, from your next spawn)", () => pickups.SpawnWithEveryGun, on => pickups.SpawnWithEveryGun = on, false));
+        var pickupDefaults = new Dictionary<string, float>();
+        foreach (PickupTunable original in PickupRules.Load().Tunables(_defaultGuns))
+        {
+            pickupDefaults[original.Key] = original.Get();
+        }
+
+        foreach (PickupTunable tunable in pickups.Tunables(arsenal))
+        {
+            if (tunable.Group != group)
+            {
+                group = tunable.Group;
+                rows.AddChild(Header(group));
+            }
+
+            rows.AddChild(MakeRow(tunable.Label, tunable.Get, tunable.Set, pickupDefaults.GetValueOrDefault(tunable.Key, tunable.Get()), tunable.Min, tunable.Max, tunable.Step));
+        }
 
         // Each built gun's own numbers, with slider ranges judged on its defaults.
         foreach (Gun gun in arsenal.Guns)

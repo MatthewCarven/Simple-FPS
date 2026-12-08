@@ -213,7 +213,7 @@ public class MovementTests
     [Fact]
     public void RecoilInTheAirPushesYouBackwards()
     {
-        var sim = new Simulation(new TestWorld().Floor(), new MoveSettings());
+        var sim = new Simulation(new TestWorld().Floor(), new MoveSettings(), pickups: TestRules.EveryGun());
         int player = sim.AddPlayer(new Vector3(0, 0, 2000));
         Gun shotgun = sim.Arsenal.Find("shotgun")!;
         float kick = shotgun.Kick;
@@ -238,8 +238,9 @@ public class MovementTests
     public void RecoilAloneCanTakeAHopperPastRunSpeed()
     {
         var world = new TestWorld().Floor();
-        var sim = new Simulation(world, new MoveSettings { EndlessAmmo = true });
+        var sim = new Simulation(world, new MoveSettings { EndlessAmmo = true }, pickups: TestRules.EveryGun());
         sim.AddPlayer(new Vector3(0, 0, 24));
+        sim.Tick([new MoveCommand(180, 0, 0, 0, Pick: sim.Arsenal.Find("shotgun")!.Slot)]);
         sim.Teleport(0, new Vector3(0, 0, FeetOnFloor));
 
         // Hopping backwards while firing the shotgun: the escape the plan wants kept.

@@ -206,7 +206,7 @@ from another game's code, and its numbers are tuned by hand on the panel.
 
 5b, flying rounds and blasts (after 5a, beside 5c). Planned 2026-12-07 (WORKLOG): three steps, 1 flying rounds,
 the rocket launcher and blasts, 2 sidearm, pulse gun and grenade launcher, 3 big blast and Matthew's tuning.
-Done 2026-12-08 on the branch `claude/5b-rounds-25d0b9`, waiting to be merged into master.
+Done 2026-12-08 on the branch `claude/5b-rounds-25d0b9`, and merged into master beside 5c the same day.
 - [x] Sidearm, pulse gun, grenade launcher, rocket launcher and big blast. Rocket launcher done (step 1); the
       sidearm, pulse gun and grenade launcher (step 2); the big blast (step 3). The sidearm is the gun in your hand
       at spawn. All ten guns are now built.
@@ -234,19 +234,38 @@ Done 2026-12-08 on the branch `claude/5b-rounds-25d0b9`, waiting to be merged in
       only at 199 health with full armour and power armour together, and even then you walk away badly hurt
       (Matthew, 2026-12-07). Power armour isn't planned anywhere yet; power-ups wait.
 
-5c, pickups (after 5a, beside 5b):
-- [ ] The maps' weapon, ammo, health and armour spots, drawn as our own glowing, colour-coded shapes
-      (Matthew), with pickup and respawn sounds. They come back after a while.
-- [ ] Each of the nine common weapon spots hands out its own gun, and each ammo spot feeds the guns that use
-      it (the table above).
-- [ ] You spawn with only the sidearm, and carry every gun you pick up (my call, not asked).
-- [ ] Armour soaks part of each hit until it's used up (my call, not asked).
-- [ ] The keys pickups carry: `team` (one of a group appears), `targetname` (appears when triggered) and
-      `spawnflags`.
-- [ ] Rare spots from other games' add-ons (21 weapon kinds, each in 3 maps or fewer, plus their ammo and
-      items) are listed in each map's log, not built.
+5c, pickups (after 5a, beside 5b), built 2026-12-07 in `claude/5c-pickups-d60291`, merged into master beside 5b
+on 2026-12-08:
+- [x] The maps' weapon, ammo, health and armour spots, drawn as our own glowing, colour-coded shapes
+      (Matthew), with pickup and respawn sounds. They come back after a while. Done (steps 1 and 2): guns
+      spinning diamonds in their ammo's colour, ammo boxes, green crosses and silver hexagon plates sized by
+      amount, all bobbing with a soft glow, and a faint outline while away. Back after 30 s (guns, ammo,
+      health) or 20 s (armour; big health once its extra has drained). A HUD line and an edge flash in the
+      pickup's colour. Every time and amount is on the panel, saved to `user://pickups.json`.
+- [x] Each of the nine common weapon spots hands out its own gun, and each ammo spot feeds the guns that use
+      it (the table above). Done: a spot whose gun isn't built yet stays empty and is listed as not handled,
+      and lights up once its gun is ready. A gun you carry gives its ammo, or stays if you're full (Matthew).
+- [x] You spawn with only the sidearm, and carry every gun you pick up. Done: with 5b merged it's the sidearm;
+      until then the shotgun stood in, with 10 shells. A new gun comes up at once only from the sidearm (Matthew). The
+      panel's "Spawn with every gun" switch spawns you as 5a did, for testing.
+- [x] Armour soaks part of each hit until it's used up. Done: one kind of armour, up to 200, soaking
+      two-thirds of every hit but falls (Matthew). Small and big health go over 100 to 200, draining a point
+      a second.
+- [x] The keys pickups carry: `team` (one of a group appears), `targetname` (appears when triggered) and
+      `spawnflags`. Done: teams take turns among the kinds we build; flag 1 appears when triggered (with no
+      name it never does, and is reported); flag 2 is shown but can't be taken; `target` fires on pickup;
+      `count` sets an ammo spot's amount.
+- [x] Rare spots from other games' add-ons (21 weapon kinds, each in 3 maps or fewer, plus their ammo and
+      items) are listed in each map's log, not built. Done: under "not handled yet", with power-ups.
 - [ ] Grenades thrown by hand are left out for now: grenade pickups only feed the launcher. Matthew is
       happy for them to come later (2026-12-07, see Milestone 8).
+- [x] Matthew: try by hand and tune respawn times, amounts and armour. Done 2026-12-07 on `q264_1`: "All
+      feels great", every default kept.
+- [ ] Feel armour soak in play: nothing shoots you yet, so only the tests have seen it. 5b's blasts (your
+      own, at half strength) or bots will show it. Both are on master since 2026-12-08, so your own blasts
+      can show it now.
+- [ ] `user://pickups.json` saves every number, as `user://guns.json` does, so once saved it hides later
+      changes to the built-in defaults (the item above, under 5a).
 
 5d, map things that need damage (after 5b, for its blasts):
 - [ ] Buttons you shoot (`health` key), doors that open to a shot, and secret doors with no name. 4c lists
@@ -267,6 +286,7 @@ Done 2026-12-08 on the branch `claude/5b-rounds-25d0b9`, waiting to be merged in
 
 ## Milestone 6
 - [ ] Bake MD2 models (moved from milestone 3).
+- [ ] Dropping your gun when you die, for others to pick up (Matthew, 2026-12-07: waits for bots).
 - [ ] Bot paths need to know about lifts, doors and trains, and that a lift only carries you up.
 
 ## Milestone 7

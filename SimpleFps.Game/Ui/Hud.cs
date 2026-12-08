@@ -11,7 +11,9 @@ namespace SimpleFps.Game.Ui;
 /// A plain HUD: health and armour at the bottom left, the gun and its ammo at the bottom right, a
 /// crosshair, and when you die a red wash with word of how to come back (Matthew, 2026-12-07: the
 /// view drops, the screen goes red, and after a second a click or a jump brings you back). While a
-/// gun comes up, its name and ammo are greyed.
+/// gun comes up, its name and ammo are greyed. Picking something up shows a short line ("Rocket
+/// launcher", "+25 health") low in the middle and a brief faint flash round the screen's edge in
+/// the pickup's colour (Matthew, 2026-12-07).
 /// </summary>
 public partial class Hud : CanvasLayer
 {
@@ -23,6 +25,29 @@ public partial class Hud : CanvasLayer
     /// <summary>How long word of a gun out of ammo stays up, fading over its last half.</summary>
     private const float NoteSeconds = 1.5f;
 
+    /// <summary>How long a pickup's line stays up, fading over its last half.</summary>
+    private const float PickupSeconds = 2.5f;
+
+    /// <summary>Pickups this close together share the line: "Shotgun, +10 shells".</summary>
+    private const float PickupJoinSeconds = 0.3f;
+
+    private const float FlashSeconds = 0.4f;
+    private const float FlashMost = 0.35f;
+
+    // Clear in the middle, the pickup's colour towards the screen's edges.
+    private const string FlashShader = """
+        shader_type canvas_item;
+
+        uniform vec3 colour : source_color;
+        uniform float strength = 0.0;
+
+        void fragment() {
+            vec2 d = abs(UV - vec2(0.5)) * 2.0;
+            float edge = smoothstep(0.6, 1.0, max(d.x, d.y));
+            COLOR = vec4(colour, edge * strength);
+        }
+        """;
+
     private static readonly Color Plain = Colors.White;
     private static readonly Color Low = new(1f, 0.35f, 0.3f);
     private static readonly Color Greyed = new(0.75f, 0.75f, 0.75f, 0.55f);
@@ -32,6 +57,8 @@ public partial class Hud : CanvasLayer
     private readonly Label _gun = new();
     private readonly Label _ammo = new();
     private readonly Label _note = new();
+    private readonly Label _pickup = new() { HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly ColorRect _flash = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Crosshair _crosshair = new();
     private readonly ColorRect _red = new() { Color = new Color(0.6f, 0f, 0f, 0f), MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Label _comeBack = new() { Text = "Click or jump to come back", HorizontalAlignment = HorizontalAlignment.Center };
@@ -41,6 +68,8 @@ public partial class Hud : CanvasLayer
     private MoveSettings? _settings;
     private float _deadFor;
     private float _noteFor;
+    private float _pickupFor;
+    private float _flashFor;
 
     public void Build()
     {
@@ -50,6 +79,20 @@ public partial class Hud : CanvasLayer
 
         _red.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_red);
+
+        _flash.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _flash.Material = new ShaderMaterial { Shader = new Shader { Code = FlashShader } };
+        _flash.Visible = false;
+        AddChild(_flash);
+
+        // Low in the middle, between health and the gun.
+        Style(_pickup, 24);
+        _pickup.AnchorLeft = 0f;
+        _pickup.AnchorRight = 1f;
+        _pickup.AnchorTop = _pickup.AnchorBottom = 1f;
+        _pickup.OffsetTop = -Margin - 70;
+        _pickup.Visible = false;
+        AddChild(_pickup);
 
         Style(_health, 34);
         _health.AnchorTop = _health.AnchorBottom = 1f;
@@ -116,6 +159,18 @@ public partial class Hud : CanvasLayer
         Visible = player is not null;
         _deadFor = 0f;
         _noteFor = 0f;
+        _pickupFor = 0f;
+        _flashFor = 0f;
+    }
+
+    /// <summary>The player at the keyboard picked something up: its line, and a flash in its colour.</summary>
+    public void ShowPickup(string text, Color colour)
+    {
+        bool joining = _pickupFor > PickupSeconds - PickupJoinSeconds && _pickup.Text.Length > 0;
+        _pickup.Text = joining ? $"{_pickup.Text}, {text}" : text;
+        _pickupFor = PickupSeconds;
+        _flashFor = FlashSeconds;
+        ((ShaderMaterial)_flash.Material).SetShaderParameter("colour", colour);
     }
 
     /// <summary>
@@ -149,6 +204,12 @@ public partial class Hud : CanvasLayer
         _noteFor = Math.Max(_noteFor - (float)delta, 0f);
         _note.Visible = _noteFor > 0f && !s.Dead;
         _note.Modulate = Colors.White with { A = Math.Clamp(_noteFor / (NoteSeconds / 2f), 0f, 1f) };
+        _pickupFor = Math.Max(_pickupFor - (float)delta, 0f);
+        _pickup.Visible = _pickupFor > 0f && !s.Dead;
+        _pickup.Modulate = Colors.White with { A = Math.Clamp(_pickupFor / (PickupSeconds / 2f), 0f, 1f) };
+        _flashFor = Math.Max(_flashFor - (float)delta, 0f);
+        _flash.Visible = _flashFor > 0f;
+        ((ShaderMaterial)_flash.Material).SetShaderParameter("strength", FlashMost * _flashFor / FlashSeconds);
 
         _deadFor = s.Dead ? _deadFor + (float)delta : 0f;
         _red.Color = _red.Color with { A = RedMost * Mathf.Clamp(_deadFor / RedFadeSeconds, 0f, 1f) };

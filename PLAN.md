@@ -167,7 +167,10 @@ Each is about one session, and each ends in something you can run.
    tried by Matthew; step 2 (the sidearm, pulse gun and grenade launcher) built after it and tried by
    Matthew, who only wanted the pulse gun's bolts yellow-green; step 3 (the big blast) built the same day
    and tried by Matthew on 2026-12-08, all good, so all ten guns are built. He kept every starting number as
-   the defaults the same day, which finished 5b; it waits to be merged into master.
+   the defaults the same day, which finished 5b. 5c built 2026-12-07 beside it (pickups: our own glowing
+   shapes, coming back by kind, spawning with the sidearm, one kind of armour soaking two-thirds of each hit,
+   health over 100 draining, teams and triggered pickups) and tried by hand on `q264_1`, every default kept.
+   Both merged into master 2026-12-08; 5d (map damage) is next.
 6. **Bots.** Paths generated at bake time, then a real deathmatch. This is the first full game. MD2 models
    are baked here, for the bots' bodies.
 7. **Online.** Split the server off properly, add prediction, play between the laptop and the desktop.

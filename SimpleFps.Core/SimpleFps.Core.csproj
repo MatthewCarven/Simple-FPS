@@ -17,6 +17,8 @@
   <ItemGroup>
     <!-- Every gun and kind of ammo, built in so a server and the tests have the same list. -->
     <EmbeddedResource Include="Weapons\arsenal.json" LogicalName="SimpleFps.Core.Weapons.arsenal.json" />
+    <!-- What you spawn with and what health and armour pickups give (5c). -->
+    <EmbeddedResource Include="Pickups\pickups.json" LogicalName="SimpleFps.Core.Pickups.pickups.json" />
   </ItemGroup>
 
 </Project>

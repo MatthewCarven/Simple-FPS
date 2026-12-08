@@ -37,10 +37,10 @@ public partial class RoundTests
         }
     }
 
-    /// <summary>A simulation with player 0 holding the named gun, up and ready, settled on the floor.</summary>
+    /// <summary>A simulation with player 0 spawned with every gun (5c's switch), the named one up and ready, settled on the floor.</summary>
     private static (Simulation Sim, Gun Gun) Holding(string id, Vector3 at, MoveSettings? settings = null, ICollisionWorld? world = null, MapObjects? map = null)
     {
-        var sim = new Simulation(world ?? new TestWorld().Floor(), settings ?? new MoveSettings(), map);
+        var sim = new Simulation(world ?? new TestWorld().Floor(), settings ?? new MoveSettings(), map, pickups: TestRules.EveryGun());
         Gun gun = sim.Arsenal.Find(id)!;
         sim.AddPlayer(at);
         Run(sim, Simulation.RaiseTicks + 2, Still with { Pick = gun.Slot });

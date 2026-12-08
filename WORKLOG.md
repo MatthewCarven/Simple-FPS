@@ -1280,3 +1280,135 @@ wants. It lives on `claude/5b-rounds-25d0b9`, not pushed and not merged; the ses
 merges it into master when Matthew says so. 5c (pickups) is being built beside it on its own branch and touches
 some of the same files (`Simulation.Guns.cs`, `PlayerState`, `Main.cs` and the docs), so the merge may need a
 hand. Nobody recorded whether he tried a blast jump in particular.
+
+## 2026-12-07: milestone 5c planned (pickups)
+
+Started from master `bb44426` in its own worktree (`claude/5c-pickups-d60291`), beside 5b. Asked Matthew three short
+rounds, and he took every recommendation:
+- Respawn times by kind, as in that era: guns, ammo and health 30 s, armour 20 s, and the big health 20 s after its
+  extra has worn off. All on the panel.
+- One kind of armour. Each spot adds its amount (light 25, medium 50, heavy 100, shard 2) up to 200, and armour soaks
+  two-thirds of every hit until it's gone.
+- Small (+2) and big (+100) health can take you over 100, up to 200, and anything over 100 drains back a point a
+  second. Normal (+10) and large (+25) stop at 100.
+- The sidearm is what you spawn with, named in the data. 5b builds it beside this, so until it's ready here the
+  lowest-numbered built gun stands in: the shotgun, with the 10 shells it brings when picked up.
+- Our own shapes, one per kind, coloured by what they feed: guns are tall spinning diamonds in their ammo's colour
+  (double shotgun and big blast bigger), ammo small boxes in the same colour, health green crosses sized by amount,
+  armour silver hexagon plates. All glow softly and bob. Colours: shells orange, bullets yellow, grenades magenta,
+  rockets red, cells cyan, slugs violet.
+- A faint outline of the shape stays at a spot while its pickup is away. No countdown.
+- Picking up shows a short line on the HUD ("Rocket launcher", "+25 health", "+10 shells") and a brief faint flash
+  round the screen's edge in the pickup's colour, besides its sound.
+- A gun you didn't carry comes up at once only if you're holding the sidearm (or its stand-in); otherwise it waits
+  on its number key.
+- Teams take turns among the pickups we build, so a big-health-and-quad spot always gives big health until
+  power-ups exist.
+- A gun you already carry gives its ammo and goes, unless your ammo for it is full, when it stays for someone else.
+- Dropping your gun when you die waits for bots (milestone 6).
+
+Counted across the 366 deathmatch maps (the 354 `.bsp` files plus the 12 overrides that play another's under their
+own name): 21,256 pickups. Only 62 carry `team` (29 teams, 28 of them mixing kinds, mostly with power-ups), 46
+`targetname`, 8 `target` (picking it up fires it: `q2lt1`'s grenade launcher sets off a lift) and 7 behaviour flags:
+flag 1, appears when triggered, on 6 in `q2start` and a quad in `rene11`, none with a name, so they never appear,
+as in the original; flag 2, can't be picked up, on one health in `q2start`. The skill flags (256, 512, 1024) mean
+nothing in deathmatch. `count` on ammo (four in `q2dm7`) sets how much it gives. `wait` turns up on 10, which
+nothing reads.
+
+My calls, not asked: armour doesn't soak falls; stand-ins pick things up like anyone, as bots will; a spot whose
+gun isn't built yet (5b's four, here) stays empty and is listed as not handled yet, and comes alive once its gun is
+ready; the damage number shows what a hit took in all, health and armour together.
+
+Steps, each committed and checked with Matthew before the next: 1, the simulation (the rules file, spots, taking,
+coming back, teams, triggered pickups, spawning with the sidearm, armour soak, the drain over 100, tests); 2, what
+you see and hear (shapes, outlines, HUD line and flash, sounds, the panel); 3, his hand test and tuning, and the
+docs.
+
+## 2026-12-07: milestone 5c step 1, pickups in the simulation
+
+Nothing to see yet: this is the simulation side, with tests. Step 2 draws and plays it.
+- `SimpleFps.Core/Pickups/pickups.json` (embedded, like the arsenal) holds what you spawn with (the sidearm), the
+  seconds each kind takes to come back, the most health and armour, the drain, the soak, the sounds, and the eight
+  health and armour kinds with their amounts. Ammo amounts stay in the arsenal (`pickup` on each ammo kind,
+  `pickupAmmo` on each gun); `arsenal.json` itself is untouched, as 5b is editing it. `PickupRules` reads it, finds
+  what a spot hands out, and lists every number for the panel (`Tunables`), saved and read back as a flat file the
+  way the guns' numbers are, for step 2.
+- Every `item_*`, `weapon_*` and `ammo_*` entity becomes a `Pickup` map object, sitting on the floor below where
+  the map put it. They stay hidden and listed as not handled until a simulation stocks them (`Objects.Stock`, from
+  its constructor), so map objects on their own behave as before. Stocking learns each one's kind, puts out one
+  member of each team (picked by a random number of their own, so trains' fork choices are untouched), and
+  reports flag-1 pickups with no name, which never appear, and keys nothing reads (`wait`, on 5 maps).
+- Touching one gives what it holds, unless you can't use any of it (full of that ammo, health or armour), when it
+  stays for someone else. Taking it reports a `PickedUp` map event with the HUD's line, plays its sound at the spot,
+  fires its `target`, and starts its kind's countdown. The big health instead waits until its taker's extra has
+  drained away (or they die or come back) before counting down. Coming back plays the respawn sound at the spot.
+- You spawn with the sidearm, or while it isn't built, the shotgun standing in with 10 shells. A new gun comes up at
+  once if you're holding the spawn gun; otherwise it waits on its key. Armour soaks two-thirds of every hit but
+  falls, and the `Hurt` event's amount is what the hit took in all, so the damage numbers show health and armour
+  together. Health over 100 drains a point a second.
+- The panel's "Spawn with every gun" switch is in the rules (`SpawnWithEveryGun`, not saved in the defaults file):
+  on, everyone spawns as in 5a, with every built gun and each ammo at its `start`. Gun tests use it.
+- 45 new tests in `PickupTests`, and `PickupCollectionTests` stocks every deathmatch map: 347 of them (q2dm1 to q2dm8
+  and the edits of them left out, as Matthew keeps them out of testing), 18,923 common pickups, every one
+  recognised, all 23 common kinds seen. The rare ones (quad 167 maps' worth, pack 106, adrenaline 92 and on down to
+  one-offs from mods) are counted in its output and left as they were.
+- The smoke test now gives each gun before firing it, and says how many pickups are out and what the hop picked up.
+  The hop ends exactly where master's does on all four maps. On redpen it runs over a grenades and a shells spot,
+  and on q2pduel1 over a shells and a cells spot: picking them up doesn't move anyone.
+
+All 556 tests pass and the build has no warnings. Not checked: nothing of this can be seen or heard yet, and no
+one has played it.
+
+## 2026-12-07: milestone 5c step 2, what you see and hear
+
+Matthew said go on (2026-12-07).
+- `PickupView` draws every pickup we build in our own shapes, built in code: guns are diamonds standing on their
+  point, spinning, in their ammo's colour (double shotgun and big blast 1.3 times the size); ammo small boxes in the
+  same colour; health green plus signs and armour silver hexagon plates, both turned to face you so they read from
+  any side, and sized by how much they give (a shard or small health about half a heavy armour or big health). All
+  are unlit, brighter at the edges, breathe gently, bob, and have a soft glow behind them added onto the scene.
+  Away, a pickup leaves a faint still outline of its edges. Kinds we don't build aren't drawn.
+- Picking up shows its line low in the middle of the HUD for 2.5 s (two within 0.3 s share it: "Shotgun, +10
+  shells"), and a 0.4 s faint flash round the screen's edge in its colour. The log says `picked up: ...`.
+- The pickup and respawn sounds load with the map's others and play at the spot.
+- The panel has a Pickups section after the movement switches: "Spawn with every gun (testing, from your next
+  spawn)", then every time, limit and amount, with Reset putting them back. Closing the panel saves them to
+  `user://pickups.json`, read at start-up on top of the built-in numbers.
+- Each map's log has a `pickups:` line: how many drawn and out, by kind, how many not built, and what you spawn with.
+
+Smoke runs on ringbase, redpen, q2pduel1 and rene09 end where master's do, with every built pickup drawn (136,
+80, 33, 44) and no sound refused. 556 tests pass, no warnings. Not checked: how any of it looks or sounds, since the
+smoke test runs without a window; the shapes' faces, glow, outline and flash have only been compiled, not seen.
+
+## 2026-12-07: 5c pictures
+
+Matthew let me take windowed pictures (`--shot`) before his hand test, from spawns a scratch program picked for
+the pickups in view. Every kind draws the right way out: on q2pduel1 a cyan cells box, and looking down at the
+shells spot the spawn stands on (taken at once, "+10 shells" on the HUD), its faint orange outline; a green cross
+on a teleporter pad; ringbase's double shotgun diamond, orange; on rene09 silver hexagons (shards small, the medium
+armour bigger), crosses, magenta, red and yellow boxes and the machine gun's yellow diamond; on rene16 orange and
+cyan boxes. Nothing needed changing. The soft glow behind each shows in dark places and barely against bright
+walls. Not seen: the edge flash (gone before a picture is taken) and the spinning and bobbing (pictures are still).
+q2pduel1's first two spawns stand on a pickup, so you take it as you arrive.
+
+## 2026-12-07: 5c tried by hand
+
+Matthew played `q264_1` (Agony): 20 pickups taken, ammo of every kind, armour up to 127, the machine gun and the
+slug gun, with no errors in the log. "All feels great": every default is kept, so nothing moves into
+`pickups.json` or the arsenal. TODO.md and PLAN.md say 5c is built.
+
+Still not checked: armour soaking a hit in play (nothing shoots you yet; 5b's blasts or bots will), the big
+health's drain and wait seen by hand, teams and triggered pickups in a real map (only in tests and the whole
+collection's count: 16 team members and no named flag-1 pickup among the maps we test), and how 5c sits with
+5b's sidearm and four guns, which aren't on this branch. Not merged, not pushed.
+
+## 2026-12-08: milestones 5b and 5c merged
+
+Matthew asked for both branches on master. `claude/5b-rounds-25d0b9` (f87f712) fast-forwarded onto master's
+5a, then `claude/5c-pickups-d60291` (08cfdf2) merged on top. The game code combined by itself; three files
+clashed. PLAN.md and this worklog each had both sessions' notes added in the same place, so both are kept.
+The recoil test in MovementTests.cs had been fixed by both for the new spawning, differently; 5b's version
+(keep asking for the shotgun until it's up) is kept. 5c's spawn rules now name the real sidearm, so everyone
+spawns with it and the shotgun no longer stands in. That broke 36 of 5b's round tests, whose helper expected
+every gun at spawn; it now turns on 5c's "Spawn with every gun" switch, as 5c's own gun tests do. TODO and the
+spawn-gun note updated.

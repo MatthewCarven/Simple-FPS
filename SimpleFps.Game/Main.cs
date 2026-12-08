@@ -12,6 +12,7 @@ using SimpleFps.Core.Collision;
 using SimpleFps.Core.Combat;
 using SimpleFps.Core.Movement;
 using SimpleFps.Core.Objects;
+using SimpleFps.Core.Pickups;
 using SimpleFps.Core.Sounds;
 using SimpleFps.Core.Weapons;
 using SimpleFps.Game.Player;
@@ -39,6 +40,7 @@ public partial class Main : Node
     private const string TuningFile = "user://tuning.json";
     private const string GunsFile = "user://guns.json";
     private const string OptionsFile = "user://options.json";
+    private const string PickupsFile = "user://pickups.json";
     private const int FramesBeforeShot = 150;
     private const int SmokeTestTicks = 240;
 
@@ -60,6 +62,7 @@ public partial class Main : Node
     private readonly MoveSettings _settings = LoadSettings();
     private readonly Arsenal _arsenal = LoadArsenal();
     private readonly PlayerOptions _options = LoadOptions();
+    private readonly PickupRules _pickups = PickupRules.Load();
     private Label _status = null!;
     private MapCache _cache = null!;
     private string _content = "";
@@ -105,7 +108,8 @@ public partial class Main : Node
             _ => _options.HighResTextures ? TextureSet.HighRes : TextureSet.Original,
         };
 
-        _panel.Build(_settings, _arsenal, _options);
+        LoadPickupTuning();
+        _panel.Build(_settings, _arsenal, _options, _pickups);
         AddChild(_panel);
 
         _menu.Build();
@@ -322,6 +326,16 @@ public partial class Main : Node
         return arsenal;
     }
 
+    /// <summary>The panel's pickup numbers from last time, on top of the built-in ones, with the arsenal's ammo amounts.</summary>
+    private void LoadPickupTuning()
+    {
+        string path = ProjectSettings.GlobalizePath(PickupsFile);
+        if (FileAccess.Exists(path))
+        {
+            _pickups.ApplyTuning(FileAccess.ReadAllText(path), _arsenal);
+        }
+    }
+
     private static PlayerOptions LoadOptions()
     {
         string path = ProjectSettings.GlobalizePath(OptionsFile);
@@ -368,6 +382,7 @@ public partial class Main : Node
             FileAccess.WriteAllText(ProjectSettings.GlobalizePath(TuningFile), _settings.ToJson());
             FileAccess.WriteAllText(ProjectSettings.GlobalizePath(GunsFile), _arsenal.TuningToJson());
             FileAccess.WriteAllText(ProjectSettings.GlobalizePath(OptionsFile), _options.ToJson());
+            FileAccess.WriteAllText(ProjectSettings.GlobalizePath(PickupsFile), _pickups.TuningToJson(_arsenal));
         }
     }
 
@@ -454,6 +469,16 @@ public partial class Main : Node
         }
     }
 
+    /// <summary>You picked something up: its line and a flash in its colour on the HUD.</summary>
+    private void ShowPickup(MapEvent e, PickupView pickups)
+    {
+        if (e.Kind == MapEventKind.PickedUp && e.Player == LocalPlayer.PlayerIndex && e.Text is { } text)
+        {
+            GD.Print($"picked up: {text}");
+            _hud.ShowPickup(text, pickups.ColourOf(e.Entity) ?? Colors.White);
+        }
+    }
+
     /// <summary>Loads a map and puts you in it. Returns null, or what went wrong.</summary>
     private string? ShowMap(string name, string? spawnFlag)
     {
@@ -472,7 +497,7 @@ public partial class Main : Node
 
             var world = new BspCollision(map.Collision);
             MapObjects objects = MapObjects.Spawn(map, world);
-            var sim = new Simulation(world, _settings, objects, _arsenal) { SpawnSpots = SpawnSpot.Read(map.Entities) };
+            var sim = new Simulation(world, _settings, objects, _arsenal, _pickups) { SpawnSpots = SpawnSpot.Read(map.Entities) };
             SpawnSpot start = FindSpawn(sim.SpawnSpots, spawnFlag);
             _player = new LocalPlayer();
             AddChild(_player);
@@ -482,6 +507,9 @@ public partial class Main : Node
             _view.AddChild(movers);
             _player.MapEventHappened += pads.Handle;
             _player.MapEventHappened += _message.Handle;
+            PickupView pickups = PickupView.Build(objects, _arsenal, _pickups);
+            _view.AddChild(pickups);
+            _player.MapEventHappened += e => ShowPickup(e, pickups);
             float pitch = float.TryParse(Flag(OS.GetCmdlineUserArgs(), "--pitch="), NumberStyles.Float, CultureInfo.InvariantCulture, out float wanted) ? wanted : 0f;
             _player.Begin(sim, start, pitch);
             _standInsAsked = (int)_settings.StandIns;
@@ -503,7 +531,7 @@ public partial class Main : Node
             LocalPlayer player = _player;
             _hud.Follow(() => player.Current, _arsenal, _settings);
             _sim = sim;
-            _sounds = WorldSounds.Build(_content, _cacheFolder, map, sim.Sounds, objects.SoundFiles.Concat(Vitals.SoundFiles).Concat(_arsenal.SoundFiles).Append(HitSound), objects.Links, i => i < sim.Players.Count ? sim.Players[i].Position : null);
+            _sounds = WorldSounds.Build(_content, _cacheFolder, map, sim.Sounds, objects.SoundFiles.Concat(Vitals.SoundFiles).Concat(_arsenal.SoundFiles).Concat(_pickups.SoundFiles).Append(HitSound), objects.Links, i => i < sim.Players.Count ? sim.Players[i].Position : null);
             AddChild(_sounds);
             WorldSounds sounds = _sounds;
             _player.GameEventHappened += e => TickOnHit(e, sounds);
@@ -520,6 +548,7 @@ public partial class Main : Node
             GD.Print($"  sky {_view.Sky.Name}: {_view.SkySource ?? "pictures missing, flat colour"}{(_view.Sky.Spins ? $", spinning {_view.Sky.DegreesPerSecond} degrees a second" : "")}");
             GD.Print($"  {objects.Summary()}; {pads.WaysIn} teleporter pads and {pads.WaysOut} exits drawn, {movers.Count} brush objects placed, {objects.All.OfType<AreaPortal>().Count()} area portals");
             GD.Print($"  {sim.SpawnSpots.Count} spawn spots, {sim.StandInCount} of {_standInsAsked} stand-ins placed");
+            GD.Print($"  pickups: {pickups.Count} drawn, {objects.Pickups.Count(p => p.State == PickupState.Present)} out at the start ({string.Join(", ", objects.Pickups.Where(p => p.Handled).GroupBy(p => p.Item!.Value.Kind).OrderBy(g => g.Key).Select(g => $"{g.Key.ToString().ToLowerInvariant()} {g.Count()}"))}), {objects.Pickups.Count(p => !p.Handled)} not built; spawning with {string.Join(", ", sim.SpawnGuns.Select(g => g.Name))}{(_pickups.SpawnWithEveryGun ? " (every gun is on)" : "")}");
             foreach (string problem in objects.Problems)
             {
                 GD.Print($"  map object problem: {problem}");
@@ -609,15 +638,21 @@ public partial class Main : Node
     private bool RunSmokeTest()
     {
         var world = new BspCollision(_map!.Collision);
-        var sim = new Simulation(world, _settings, MapObjects.Spawn(_map, world), _arsenal);
+        MapObjects objects = MapObjects.Spawn(_map, world);
+        var sim = new Simulation(world, _settings, objects, _arsenal, _pickups);
         sim.AddPlayer(_spawn);
+        var picked = new List<string>();
         for (int i = 0; i < SmokeTestTicks; i++)
         {
             sim.Tick([new MoveCommand(i * 0.5f, 0, 1, 0, Jump: true)]);
+            picked.AddRange(objects.Events.Where(e => e.Kind == MapEventKind.PickedUp).Select(e => e.Text ?? ""));
         }
 
         PlayerState s = sim.Players[0];
         GD.Print($"after {SmokeTestTicks} ticks of hopping: speed {s.FlatSpeed:F0}, at {s.Position}");
+
+        // Pickups don't move anyone, so the hop ends where it did before 5c, whatever it picks up on the way.
+        GD.Print($"pickups: {objects.Pickups.Count(p => p.State != PickupState.Hidden)} of {objects.Pickups.Count} out; the hop picked up {(picked.Count > 0 ? string.Join(", ", picked) : "nothing")}");
         return s.FlatSpeed > 1f;
     }
 
@@ -632,9 +667,10 @@ public partial class Main : Node
         foreach (Gun gun in _arsenal.Guns.Where(g => g.Ready))
         {
             var world = new BspCollision(_map!.Collision);
-            var sim = new Simulation(world, _settings, MapObjects.Spawn(_map, world), _arsenal) { SpawnSpots = SpawnSpot.Read(_map.Entities) };
+            var sim = new Simulation(world, _settings, MapObjects.Spawn(_map, world), _arsenal, _pickups) { SpawnSpots = SpawnSpot.Read(_map.Entities) };
             SpawnSpot start = sim.SpawnSpots.Count > 0 ? sim.SpawnSpots[0] : new SpawnSpot(_spawn, 0f);
             sim.AddPlayer(start.Origin, start.Yaw);
+            sim.Give(0, gun);
             for (int i = 0; i <= Simulation.RaiseTicks; i++)
             {
                 sim.Tick([new MoveCommand(start.Yaw, 0, 0, 0, Pick: i == 0 ? gun.Slot : 0)]);

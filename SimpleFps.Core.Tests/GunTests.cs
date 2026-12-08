@@ -18,7 +18,7 @@ public class GunTests
     private static MoveCommand Fire(float yaw = 0, float pitch = 0) => new(yaw, pitch, 0, 0, Attack: true);
 
     private static Simulation Sim(Arsenal? arsenal = null, MoveSettings? settings = null, TestWorld? world = null) =>
-        new(world ?? new TestWorld().Floor(), settings ?? new MoveSettings(), arsenal: arsenal);
+        new(world ?? new TestWorld().Floor(), settings ?? new MoveSettings(), arsenal: arsenal, pickups: TestRules.EveryGun());
 
     private static void Run(Simulation sim, int ticks, MoveCommand? cmd = null)
     {

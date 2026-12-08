@@ -19,6 +19,12 @@ public enum MapEventKind
 
     /// <summary>A killtarget took something out of the map.</summary>
     Removed,
+
+    /// <summary>
+    /// A player picked something up. The entity is the pickup, and <see cref="MapEvent.Text"/> the
+    /// HUD's line for it, such as "+25 health" or "Rocket launcher" (5c).
+    /// </summary>
+    PickedUp,
 }
 
 /// <summary>Something that happened on one tick, for the game to show or play.</summary>

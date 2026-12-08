@@ -46,7 +46,7 @@ public class GunKindTests
     /// <summary>A simulation with player 0 holding the named gun, up and ready to fire.</summary>
     private static (Simulation Sim, Gun Gun) Holding(string id, Vector3 at, MoveSettings? settings = null, TestWorld? world = null, MapObjects? map = null)
     {
-        var sim = new Simulation(world ?? new TestWorld().Floor(), settings ?? new MoveSettings(), map);
+        var sim = new Simulation(world ?? new TestWorld().Floor(), settings ?? new MoveSettings(), map, pickups: TestRules.EveryGun());
         Gun gun = sim.Arsenal.Find(id)!;
         sim.AddPlayer(at);
         Run(sim, Simulation.RaiseTicks + 2, Still with { Pick = gun.Slot });
@@ -62,7 +62,7 @@ public class GunKindTests
         var boxes = new List<Box> { default };
         boxes.AddRange(models);
         MapObjects map = MapObjects.Spawn(BspEntity.Parse(entities), new BoxModels(boxes), world);
-        return (new Simulation(world, new MoveSettings(), map), map);
+        return (new Simulation(world, new MoveSettings(), map, pickups: TestRules.EveryGun()), map);
     }
 
     private static Box B(float x0, float y0, float z0, float x1, float y1, float z1) => new(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1));
@@ -72,7 +72,7 @@ public class GunKindTests
     [Fact]
     public void AllFiveInstantHitGunsAreReadyAndYouSpawnWithThemAllAndTheSidearmInHand()
     {
-        var sim = new Simulation(new TestWorld().Floor(), new MoveSettings());
+        var sim = new Simulation(new TestWorld().Floor(), new MoveSettings(), pickups: TestRules.EveryGun());
         sim.AddPlayer(Floor(0));
 
         foreach (string id in new[] { "shotgun", "doubleshotgun", "machinegun", "chaingun", "sluggun" })
@@ -117,7 +117,7 @@ public class GunKindTests
               ]
             }
             """);
-        var sim = new Simulation(new TestWorld().Floor(), new MoveSettings(), arsenal: arsenal);
+        var sim = new Simulation(new TestWorld().Floor(), new MoveSettings(), arsenal: arsenal, pickups: TestRules.EveryGun());
         sim.AddPlayer(Floor(0));
         Run(sim, Simulation.RaiseTicks + 2, Still with { Pick = 3 });
         Assert.Equal(1, CountShots(sim, 1, Fire()));
