@@ -299,6 +299,9 @@ Done 2026-12-08 on the branch `claude/5b-rounds-25d0b9`, waiting to be merged in
 - [ ] A gun on screen. Left out at milestone 5 (Matthew): the only models to hand aren't ours.
 - [ ] Tuning by vote, once online play is stable (Matthew, 2026-12-07): each player sets the panel as they'd
       like it, and everyone can see the average of the votes already made. Not before the netcode settles.
+      What it's for (Matthew, 2026-12-08): players getting beaten over the head with one gun can vote it down,
+      so an overpowered player or weapon gets tuned back and the game stays fair. Every gun number is already
+      a panel row (5a and 5b), so the vote has something to work on.
 - [ ] Unzip or read `textures/1492.zip` and `textures/alk09.zip`.
 - [ ] Decide what to do with the stray files: `.pk`, `.sfk`, `.old`, `.bad`, `.tmp`.
 - [ ] Map bakes aren't compressed: 639 MB if every map is baked, against 389 MB of `.bsp` files. Compress
