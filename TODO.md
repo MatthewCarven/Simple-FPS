@@ -223,9 +223,8 @@ the rocket launcher and blasts, 2 sidearm, pulse gun and grenade launcher, 3 big
 - [x] Matthew: try step 1 by hand. He tried it on `rene09` on 2026-12-07 and said it was good.
 - [x] Matthew: try step 2 by hand. He tried it on `rene09` on 2026-12-07; the one change he wanted was the
       pulse gun's bolts yellow, tinted green, instead of violet. Done the same day.
-- [ ] Matthew: try step 3 by hand: the big blast (the 0 key): the wind-up, its ball chasing you or a stand-in,
-      the green tendrils draining whoever it can see, the burst's flash, and its panel rows (wind-up, drain, drain
-      reach, flash damage, flash reach). Nobody has seen or heard any of it yet.
+- [x] Matthew: try step 3 by hand. He tried it on `rene09` on 2026-12-08, using up all his ammo on close-up
+      shots, and said it was all good.
 - [ ] Matthew: tune by hand, and try a blast jump. His numbers then become the defaults in `arsenal.json`.
 - [ ] Note for armour (5c, or whoever builds it): a direct hit from the big blast (200) should be lived through
       only at 199 health with full armour and power armour together, and even then you walk away badly hurt

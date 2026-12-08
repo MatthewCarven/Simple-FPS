@@ -1259,3 +1259,13 @@ Checked:
 Not checked: nobody has seen the ball, its tendrils or its flash, or heard its sounds, not even in a picture. The
 tendrils' drawing hasn't run at all, even headless, because the smoke test has nobody for the ball to drain.
 Nobody has felt the wind-up or tried to outrun a ball by hand.
+
+## 2026-12-08: milestone 5b, Matthew tried step 3
+
+Matthew tried the big blast on `rene09` (two windows from this worktree, the second because he'd used all his
+cells on close-up shots) and said it was all good, so his tuning pass began. Neither window's log shows an error.
+
+Before it, his saved tuning held nothing for the guns (`user://guns.json` was `{}`), and his saved movement
+settings dated from before step 1, so they had no self-blast shares and the code's defaults (half hurt, full
+shove) were in force. The panel saves only as it closes (Tab), into the same `user://` folder that master's
+build uses, since both are the project "Simple FPS".
