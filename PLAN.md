@@ -166,7 +166,8 @@ Each is about one session, and each ends in something you can run.
    three steps; step 1 (flying rounds, the rocket launcher, blasts and blast jumping) built the same day and
    tried by Matthew; step 2 (the sidearm, pulse gun and grenade launcher) built after it and tried by
    Matthew, who only wanted the pulse gun's bolts yellow-green; step 3 (the big blast) built the same day
-   and tried by Matthew on 2026-12-08, all good, so all ten guns are built. His tuning pass is next.
+   and tried by Matthew on 2026-12-08, all good, so all ten guns are built. He kept every starting number as
+   the defaults the same day, which finished 5b; it waits to be merged into master.
 6. **Bots.** Paths generated at bake time, then a real deathmatch. This is the first full game. MD2 models
    are baked here, for the bots' bodies.
 7. **Online.** Split the server off properly, add prediction, play between the laptop and the desktop.

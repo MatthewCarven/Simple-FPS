@@ -1269,3 +1269,14 @@ Before it, his saved tuning held nothing for the guns (`user://guns.json` was `{
 settings dated from before step 1, so they had no self-blast shares and the code's defaults (half hurt, full
 shove) were in force. The panel saves only as it closes (Tab), into the same `user://` folder that master's
 build uses, since both are the project "Simple FPS".
+
+## 2026-12-08: milestone 5b done: Matthew kept the starting numbers
+
+Matthew's tuning window (`rene09`, from this worktree) closed with nothing changed: `user://guns.json` still
+held `{}`, and his movement settings had the self-blast shares at their defaults (0.5 hurt, 1 shove). Asked
+whether to keep the starting numbers as the defaults or tune again, he chose to keep them. So `arsenal.json` and
+`MoveSettings` are unchanged, and 5b is finished: all ten guns are built, tried by hand and at the numbers he
+wants. It lives on `claude/5b-rounds-25d0b9`, not pushed and not merged; the session that started this one
+merges it into master when Matthew says so. 5c (pickups) is being built beside it on its own branch and touches
+some of the same files (`Simulation.Guns.cs`, `PlayerState`, `Main.cs` and the docs), so the merge may need a
+hand. Nobody recorded whether he tried a blast jump in particular.

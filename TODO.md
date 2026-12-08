@@ -206,6 +206,7 @@ from another game's code, and its numbers are tuned by hand on the panel.
 
 5b, flying rounds and blasts (after 5a, beside 5c). Planned 2026-12-07 (WORKLOG): three steps, 1 flying rounds,
 the rocket launcher and blasts, 2 sidearm, pulse gun and grenade launcher, 3 big blast and Matthew's tuning.
+Done 2026-12-08 on the branch `claude/5b-rounds-25d0b9`, waiting to be merged into master.
 - [x] Sidearm, pulse gun, grenade launcher, rocket launcher and big blast. Rocket launcher done (step 1); the
       sidearm, pulse gun and grenade launcher (step 2); the big blast (step 3). The sidearm is the gun in your hand
       at spawn. All ten guns are now built.
@@ -225,7 +226,10 @@ the rocket launcher and blasts, 2 sidearm, pulse gun and grenade launcher, 3 big
       pulse gun's bolts yellow, tinted green, instead of violet. Done the same day.
 - [x] Matthew: try step 3 by hand. He tried it on `rene09` on 2026-12-08, using up all his ammo on close-up
       shots, and said it was all good.
-- [ ] Matthew: tune by hand, and try a blast jump. His numbers then become the defaults in `arsenal.json`.
+- [x] Matthew: tune by hand, and try a blast jump. His numbers then become the defaults in `arsenal.json`.
+      Done 2026-12-08: he kept every starting number as it was, so `arsenal.json` is unchanged and the self-blast
+      shares stay half hurt and full shove. He said step 1 was good, but nobody recorded whether he tried a blast
+      jump in particular.
 - [ ] Note for armour (5c, or whoever builds it): a direct hit from the big blast (200) should be lived through
       only at 199 health with full armour and power armour together, and even then you walk away badly hurt
       (Matthew, 2026-12-07). Power armour isn't planned anywhere yet; power-ups wait.
